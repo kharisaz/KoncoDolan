@@ -30,6 +30,7 @@ public class MockGpsSimulator {
     private int activeBotCount = 0;
     private int currentIndex = 0;
     private boolean isRunning = false;
+    private boolean bot1Overridden = false;
 
     public MockGpsSimulator(Context context) {
         loadRouteFromAssets(context);
@@ -96,6 +97,7 @@ public class MockGpsSimulator {
         this.activeRoomCode = roomCode;
         this.activeBotCount = Math.max(1, Math.min(botCount, 5));
         this.isRunning = true;
+        this.bot1Overridden = false;
         this.currentIndex = activeBotCount;
 
         Runnable stepRunnable = new Runnable() {
@@ -104,6 +106,8 @@ public class MockGpsSimulator {
                 if (!isRunning) return;
                 int n = activePoints.size();
                 for (int i = 0; i < activeBotCount; i++) {
+                    // Jangan timpa bot_demo_1 jika sedang menjalankan skenario khusus (SOS/Tertinggal/Berhenti/Sinyal Hilang)
+                    if (i == 0 && bot1Overridden) continue;
                     int idx = (currentIndex - i + n) % n;
                     int prevIdx = (idx - 1 + n) % n;
                     GeoPoint pt = activePoints.get(idx);
@@ -132,13 +136,14 @@ public class MockGpsSimulator {
         handler.post(stepRunnable);
     }
 
-    // Skenario 2: Bot tertinggal ~850 meter di belakang Host
+    // Skenario 2: Bot tertinggal ~1.35 km (> 1 km) di belakang Host
     public void triggerLaggingBot(String roomCode, double hostLat, double hostLng) {
         if (roomCode == null) return;
         ensureBotTracked(roomCode);
+        this.bot1Overridden = true;
         Member laggingBot = new Member(
                 "bot_demo_1", BOT_NAMES[0], "", BOT_VEHICLES[0],
-                hostLat - 0.0075, hostLng - 0.0035,
+                hostLat - 0.0110, hostLng - 0.0055,
                 22f, 45f, "OK", System.currentTimeMillis()
         );
         roomManager.upsertMember(roomCode, laggingBot);
@@ -148,6 +153,7 @@ public class MockGpsSimulator {
     public void triggerBotStopped(String roomCode, double hostLat, double hostLng) {
         if (roomCode == null) return;
         ensureBotTracked(roomCode);
+        this.bot1Overridden = true;
         Member stoppedBot = new Member(
                 "bot_demo_1", BOT_NAMES[0], "", BOT_VEHICLES[0],
                 hostLat - 0.0018, hostLng + 0.0012,
@@ -160,6 +166,7 @@ public class MockGpsSimulator {
     public void triggerBotSignalLost(String roomCode, double hostLat, double hostLng) {
         if (roomCode == null) return;
         ensureBotTracked(roomCode);
+        this.bot1Overridden = true;
         long twoMinutesAgo = System.currentTimeMillis() - 125_000L;
         Member lostBot = new Member(
                 "bot_demo_1", BOT_NAMES[0], "", BOT_VEHICLES[0],
@@ -173,6 +180,7 @@ public class MockGpsSimulator {
     public void triggerBotSos(String roomCode, double hostLat, double hostLng) {
         if (roomCode == null) return;
         ensureBotTracked(roomCode);
+        this.bot1Overridden = true;
         Member sosBot = new Member(
                 "bot_demo_1", BOT_NAMES[0], "", BOT_VEHICLES[0],
                 hostLat - 0.0015, hostLng - 0.0015,
@@ -219,6 +227,7 @@ public class MockGpsSimulator {
 
     public void stopSimulation() {
         isRunning = false;
+        bot1Overridden = false;
         handler.removeCallbacksAndMessages(null);
         if (activeRoomCode != null && activeBotCount > 0) {
             for (int i = 1; i <= activeBotCount; i++) {

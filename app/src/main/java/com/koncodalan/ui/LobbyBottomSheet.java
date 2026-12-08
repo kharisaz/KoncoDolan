@@ -68,6 +68,9 @@ public class LobbyBottomSheet extends BottomSheetDialogFragment {
         View view = inflater.inflate(R.layout.bottom_sheet_lobby, container, false);
         roomManager = new FirebaseRoomManager();
 
+        View btnBack = view.findViewById(R.id.btnBackLobby);
+        if (btnBack != null) btnBack.setOnClickListener(v -> dismiss());
+
         MaterialButtonToggleGroup toggleMode = view.findViewById(R.id.toggleLobbyMode);
         MaterialButtonToggleGroup toggleVehicle = view.findViewById(R.id.toggleVehicleType);
         View panelCreate = view.findViewById(R.id.panelCreateRoom);
@@ -103,12 +106,14 @@ public class LobbyBottomSheet extends BottomSheetDialogFragment {
             roomManager.createRoom(meta, host, new FirebaseRoomManager.RoomCallback() {
                 @Override
                 public void onSuccess(String roomCode) {
+                    if (!isAdded()) return;
                     if (listener != null) listener.onRoomEntered(roomCode, true);
-                    dismiss();
+                    dismissAllowingStateLoss();
                 }
 
                 @Override
                 public void onError(String message) {
+                    if (!isAdded() || getContext() == null) return;
                     Toast.makeText(getContext(), message, Toast.LENGTH_SHORT).show();
                 }
             });
@@ -126,12 +131,14 @@ public class LobbyBottomSheet extends BottomSheetDialogFragment {
             roomManager.joinRoom(code, member, new FirebaseRoomManager.RoomCallback() {
                 @Override
                 public void onSuccess(String roomCode) {
+                    if (!isAdded()) return;
                     if (listener != null) listener.onRoomEntered(roomCode, false);
-                    dismiss();
+                    dismissAllowingStateLoss();
                 }
 
                 @Override
                 public void onError(String message) {
+                    if (!isAdded() || getContext() == null) return;
                     Toast.makeText(getContext(), message, Toast.LENGTH_SHORT).show();
                 }
             });

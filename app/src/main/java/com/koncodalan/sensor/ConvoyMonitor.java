@@ -1,6 +1,5 @@
 package com.koncodalan.sensor;
 
-import android.location.Location;
 import com.koncodalan.model.Member;
 import java.util.HashMap;
 import java.util.List;
@@ -13,16 +12,20 @@ public class ConvoyMonitor {
         void onMemberStoppedTooLong(Member member);
     }
 
-    private static final float SEPARATION_METERS = 500f;
-    private static final long SEPARATION_DURATION_MS = 30_000L;  // 30 detik
-    private static final long STOPPED_DURATION_MS = 120_000L;    // 2 menit
-    private static final long ALERT_COOLDOWN_MS = 60_000L;       // jeda 60 detik antar alert
+    public static final float SEPARATION_METERS = 1000f;        // > 1 km dianggap keluar/terpisah dari rombongan
+    public static final long SEPARATION_DURATION_MS = 30_000L;  // 30 detik
+    public static final long STOPPED_DURATION_MS = 120_000L;    // 2 menit
+    public static final long ALERT_COOLDOWN_MS = 60_000L;       // jeda 60 detik antar alert
 
     private final Map<String, Long> separatedSince = new HashMap<>();
     private final Map<String, Long> stoppedSince = new HashMap<>();
     private final Map<String, Long> lastAlertTime = new HashMap<>();
 
     public void evaluate(String hostUid, List<Member> members, MonitorListener listener) {
+        evaluateAt(hostUid, members, System.currentTimeMillis(), listener);
+    }
+
+    public void evaluateAt(String hostUid, List<Member> members, long now, MonitorListener listener) {
         if (hostUid == null || members == null || listener == null) return;
 
         Member host = null;
@@ -34,16 +37,12 @@ public class ConvoyMonitor {
         }
         if (host == null) return;
 
-        long now = System.currentTimeMillis();
-        float[] distResult = new float[1];
-
         for (Member m : members) {
             if (m.getUid() == null || hostUid.equals(m.getUid())) continue;
             if ("SOS".equals(m.getStatus())) continue;
 
-            // 1. Cek terpisah > 500 m selama > 30 detik
-            Location.distanceBetween(host.getLat(), host.getLng(), m.getLat(), m.getLng(), distResult);
-            float distance = distResult[0];
+            // 1. Cek terpisah > 1 km (1000 m) selama > 30 detik
+            float distance = distanceMeters(host.getLat(), host.getLng(), m.getLat(), m.getLng());
 
             if (distance > SEPARATION_METERS) {
                 Long since = separatedSince.get(m.getUid());
@@ -68,6 +67,16 @@ public class ConvoyMonitor {
                 stoppedSince.remove(m.getUid());
             }
         }
+    }
+
+    public static float distanceMeters(double lat1, double lng1, double lat2, double lng2) {
+        double earthRadius = 6371000.0;
+        double dLat = Math.toRadians(lat2 - lat1);
+        double dLng = Math.toRadians(lng2 - lng1);
+        double a = Math.sin(dLat / 2) * Math.sin(dLat / 2)
+                + Math.cos(Math.toRadians(lat1)) * Math.cos(Math.toRadians(lat2))
+                * Math.sin(dLng / 2) * Math.sin(dLng / 2);
+        return (float) (2.0 * earthRadius * Math.atan2(Math.sqrt(a), Math.sqrt(1.0 - a)));
     }
 
     private boolean canAlert(String key, long now) {

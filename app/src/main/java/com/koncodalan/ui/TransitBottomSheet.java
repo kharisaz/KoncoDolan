@@ -35,6 +35,9 @@ public class TransitBottomSheet extends BottomSheetDialogFragment {
                              @Nullable Bundle savedInstanceState) {
         View view = inflater.inflate(R.layout.bottom_sheet_transit, container, false);
 
+        View btnBack = view.findViewById(R.id.btnBackTransit);
+        if (btnBack != null) btnBack.setOnClickListener(v -> dismiss());
+
         View layoutApproval = view.findViewById(R.id.layoutPendingApproval);
         TextView tvPendingInfo = view.findViewById(R.id.tvPendingInfo);
 

@@ -85,6 +85,11 @@ public class FirebaseRoomManager {
                     callback.onError("Room " + roomCode + " tidak ditemukan.");
                     return;
                 }
+                String status = snapshot.child("status").getValue(String.class);
+                if ("FINISHED".equals(status)) {
+                    callback.onError("Konvoi di room " + roomCode + " sudah berakhir.");
+                    return;
+                }
                 roomNode.child("members").child(member.getUid()).setValue(member)
                         .addOnSuccessListener(u -> callback.onSuccess(roomCode))
                         .addOnFailureListener(e -> callback.onError(e.getMessage()));

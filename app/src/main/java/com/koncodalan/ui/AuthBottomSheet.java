@@ -67,6 +67,9 @@ public class AuthBottomSheet extends BottomSheetDialogFragment {
         View view = inflater.inflate(R.layout.bottom_sheet_auth, container, false);
         firebaseAuth = FirebaseAuth.getInstance();
 
+        View btnBack = view.findViewById(R.id.btnBackAuth);
+        if (btnBack != null) btnBack.setOnClickListener(v -> dismiss());
+
         TextView tvTitle = view.findViewById(R.id.tvAuthTitle);
         TextView tvSubtitle = view.findViewById(R.id.tvAuthSubtitle);
         if (customTitle != null) tvTitle.setText(customTitle);
@@ -90,11 +93,14 @@ public class AuthBottomSheet extends BottomSheetDialogFragment {
         AuthCredential credential = GoogleAuthProvider.getCredential(idToken, null);
         firebaseAuth.signInWithCredential(credential)
                 .addOnSuccessListener(authResult -> {
+                    if (!isAdded() || getContext() == null) return;
                     Toast.makeText(getContext(), "Berhasil login!", Toast.LENGTH_SHORT).show();
                     if (listener != null) listener.onAuthSuccess();
-                    dismiss();
+                    dismissAllowingStateLoss();
                 })
-                .addOnFailureListener(e ->
-                        Toast.makeText(getContext(), "Auth error: " + e.getMessage(), Toast.LENGTH_SHORT).show());
+                .addOnFailureListener(e -> {
+                    if (!isAdded() || getContext() == null) return;
+                    Toast.makeText(getContext(), "Auth error: " + e.getMessage(), Toast.LENGTH_SHORT).show();
+                });
     }
 }

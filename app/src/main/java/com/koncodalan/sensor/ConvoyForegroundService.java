@@ -51,6 +51,11 @@ public class ConvoyForegroundService extends Service {
             roomCode = intent.getStringExtra(EXTRA_ROOM_CODE);
             uid = intent.getStringExtra(EXTRA_UID);
         }
+        // Jika OS me-restart service tanpa data room/uid, hentikan agar tidak hidup kosong
+        if (roomCode == null || uid == null) {
+            stopSelf();
+            return START_NOT_STICKY;
+        }
 
         Notification notification = new NotificationCompat.Builder(this, CHANNEL_ID)
                 .setContentTitle("KoncoDalan Aktif")
@@ -61,11 +66,15 @@ public class ConvoyForegroundService extends Service {
 
         startForeground(NOTIF_ID, notification);
         startLocationUpdates();
-        return START_STICKY;
+        return START_NOT_STICKY;
     }
 
     @SuppressLint("MissingPermission")
     private void startLocationUpdates() {
+        // Hapus callback lama jika onStartCommand dipanggil ulang agar tidak double-update Firebase
+        if (locationCallback != null) {
+            fusedLocationClient.removeLocationUpdates(locationCallback);
+        }
         LocationRequest request = new LocationRequest.Builder(Priority.PRIORITY_HIGH_ACCURACY, 3500)
                 .setMinUpdateIntervalMillis(2000)
                 .build();

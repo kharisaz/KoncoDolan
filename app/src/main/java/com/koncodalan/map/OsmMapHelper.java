@@ -6,6 +6,7 @@ import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.Paint;
 import android.graphics.Path;
+import android.graphics.RectF;
 import android.graphics.drawable.BitmapDrawable;
 import android.graphics.drawable.Drawable;
 import com.koncodalan.model.Hazard;
@@ -14,9 +15,12 @@ import com.koncodalan.model.TransitPoint;
 import java.text.SimpleDateFormat;
 import java.util.Date;
 import java.util.HashMap;
+import java.util.HashSet;
+import java.util.Iterator;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import org.osmdroid.config.Configuration;
 import org.osmdroid.tileprovider.tilesource.TileSourceFactory;
 import org.osmdroid.util.GeoPoint;
@@ -33,9 +37,12 @@ public class OsmMapHelper {
     private final Map<String, Marker> transitMarkers = new HashMap<>();
     private final Map<String, Marker> hazardMarkers = new HashMap<>();
     private final Map<Integer, Drawable> arrowIconCache = new HashMap<>();
-    private Drawable hazardIconCache;
+    private final Map<String, Drawable> hazardBadgeCache = new HashMap<>();
     private final SimpleDateFormat timeFormat = new SimpleDateFormat("HH:mm", Locale.getDefault());
     private Marker myLocationMarker;
+    private Marker destinationMarker;
+    private Drawable destinationIconCache;
+    private boolean showMyLocationMarker = true;
     private Polyline activeRouteLine;
     private String sweeperUid;
 
@@ -54,16 +61,69 @@ public class OsmMapHelper {
         mapView.getController().animateTo(new GeoPoint(lat, lng));
     }
 
+    public void setShowMyLocationMarker(boolean show) {
+        this.showMyLocationMarker = show;
+        if (myLocationMarker != null) {
+            myLocationMarker.setEnabled(show);
+            mapView.invalidate();
+        }
+    }
+
     public void updateMyLocation(double lat, double lng) {
         if (myLocationMarker == null) {
             myLocationMarker = new Marker(mapView);
             myLocationMarker.setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_CENTER);
-            myLocationMarker.setIcon(getArrowIcon(Color.parseColor("#2E7D32")));
+            myLocationMarker.setIcon(getArrowIcon(Color.parseColor("#047857")));
             myLocationMarker.setTitle("Lokasi Saya");
             mapView.getOverlays().add(myLocationMarker);
         }
+        myLocationMarker.setEnabled(showMyLocationMarker);
         myLocationMarker.setPosition(new GeoPoint(lat, lng));
         mapView.invalidate();
+    }
+
+    public void setDestinationMarker(String name, double lat, double lng) {
+        if (destinationMarker == null) {
+            destinationMarker = new Marker(mapView);
+            destinationMarker.setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_BOTTOM);
+            destinationMarker.setIcon(getDestinationIcon());
+            mapView.getOverlays().add(destinationMarker);
+        }
+        destinationMarker.setPosition(new GeoPoint(lat, lng));
+        destinationMarker.setTitle("Tujuan: " + (name != null ? name : "Tujuan Konvoi"));
+        destinationMarker.setEnabled(true);
+        mapView.invalidate();
+    }
+
+    private Drawable getDestinationIcon() {
+        if (destinationIconCache != null) return destinationIconCache;
+        int w = 56, h = 68;
+        Bitmap bitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
+        Canvas canvas = new Canvas(bitmap);
+
+        Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG);
+        fill.setColor(Color.parseColor("#047857"));
+        Paint stroke = new Paint(Paint.ANTI_ALIAS_FLAG);
+        stroke.setColor(Color.WHITE);
+        stroke.setStyle(Paint.Style.STROKE);
+        stroke.setStrokeWidth(4f);
+
+        // Pin tujuan berbentuk tetesan/teardrop modern
+        canvas.drawCircle(w / 2f, 24f, 20f, fill);
+        canvas.drawCircle(w / 2f, 24f, 20f, stroke);
+        Path tail = new Path();
+        tail.moveTo(w / 2f - 13f, 36f);
+        tail.lineTo(w / 2f + 13f, 36f);
+        tail.lineTo(w / 2f, h - 4f);
+        tail.close();
+        canvas.drawPath(tail, fill);
+
+        Paint centerDot = new Paint(Paint.ANTI_ALIAS_FLAG);
+        centerDot.setColor(Color.parseColor("#FBBF24"));
+        canvas.drawCircle(w / 2f, 24f, 8f, centerDot);
+
+        destinationIconCache = new BitmapDrawable(context.getResources(), bitmap);
+        return destinationIconCache;
     }
 
     public void updateMyLocationBearing(float azimuth) {
@@ -119,7 +179,10 @@ public class OsmMapHelper {
 
     public void updateMemberMarkers(List<Member> members) {
         long now = System.currentTimeMillis();
+        Set<String> activeUids = new HashSet<>();
         for (Member m : members) {
+            if (m.getUid() == null) continue;
+            activeUids.add(m.getUid());
             Marker marker = memberMarkers.get(m.getUid());
             if (marker == null) {
                 marker = new Marker(mapView);
@@ -154,6 +217,16 @@ public class OsmMapHelper {
             marker.setTitle(m.getName() + roleTag + " (" + m.getVehicleType() + ")");
             marker.setSnippet("Kecepatan: " + Math.round(m.getSpeed()) + " km/j | " + statusLabel);
         }
+
+        // Hapus marker "hantu" milik anggota yang sudah keluar atau bot yang sudah dihentikan
+        Iterator<Map.Entry<String, Marker>> it = memberMarkers.entrySet().iterator();
+        while (it.hasNext()) {
+            Map.Entry<String, Marker> entry = it.next();
+            if (!activeUids.contains(entry.getKey())) {
+                mapView.getOverlays().remove(entry.getValue());
+                it.remove();
+            }
+        }
         mapView.invalidate();
     }
 
@@ -185,43 +258,70 @@ public class OsmMapHelper {
 
         for (Hazard h : hazards) {
             Marker marker = new Marker(mapView);
-            marker.setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_CENTER);
-            marker.setIcon(getHazardIcon());
+            // Anchor di bawah agar badge melayang tepat di atas titik jalan & tidak ketutup panah kendaraan
+            marker.setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_BOTTOM);
+            String type = (h.getType() != null && !h.getType().isEmpty()) ? h.getType() : "HAZARD";
+            marker.setIcon(getHazardBadgeIcon(type));
             marker.setPosition(new GeoPoint(h.getLat(), h.getLng()));
-            marker.setTitle("Hambatan: " + h.getType());
-            marker.setSnippet("Dilaporkan oleh " + h.getReportedBy());
+            marker.setTitle("Hambatan: " + type);
+            String jam = h.getTimestamp() > 0 ? timeFormat.format(new Date(h.getTimestamp())) : "-";
+            marker.setSnippet("Dilaporkan oleh " + h.getReportedBy() + " (" + jam + ")");
+            // Tambahkan di paling atas overlay agar selalu terlihat oleh pengendara di belakang
             mapView.getOverlays().add(marker);
             hazardMarkers.put(h.getId(), marker);
         }
         mapView.invalidate();
     }
 
-    private Drawable getHazardIcon() {
-        if (hazardIconCache != null) return hazardIconCache;
+    private Drawable getHazardBadgeIcon(String type) {
+        Drawable cached = hazardBadgeCache.get(type);
+        if (cached != null) return cached;
 
-        int size = 56;
-        Bitmap bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888);
+        String label = "⚠ " + type;
+        Paint textPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        textPaint.setColor(Color.WHITE);
+        textPaint.setTextSize(26f);
+        textPaint.setFakeBoldText(true);
+        textPaint.setTextAlign(Paint.Align.CENTER);
+
+        int padX = 24;
+        int pillW = Math.max(130, (int) Math.ceil(textPaint.measureText(label)) + padX * 2);
+        int pillH = 52;
+        int pointerH = 14;
+        int totalH = pillH + pointerH + 4;
+
+        Bitmap bitmap = Bitmap.createBitmap(pillW, totalH, Bitmap.Config.ARGB_8888);
         Canvas canvas = new Canvas(bitmap);
 
+        int bgColor = "MACET".equals(type) ? Color.parseColor("#DC2626")
+                : ("HUJAN".equals(type) ? Color.parseColor("#0284C7") : Color.parseColor("#D97706"));
+
         Paint bgPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-        bgPaint.setColor(Color.parseColor("#FB8C00"));
-        canvas.drawCircle(size / 2f, size / 2f, size / 2f - 4f, bgPaint);
+        bgPaint.setColor(bgColor);
+        bgPaint.setStyle(Paint.Style.FILL);
 
         Paint strokePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
         strokePaint.setColor(Color.WHITE);
         strokePaint.setStyle(Paint.Style.STROKE);
         strokePaint.setStrokeWidth(4f);
-        canvas.drawCircle(size / 2f, size / 2f, size / 2f - 4f, strokePaint);
 
-        Paint textPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-        textPaint.setColor(Color.WHITE);
-        textPaint.setTextSize(34f);
-        textPaint.setFakeBoldText(true);
-        textPaint.setTextAlign(Paint.Align.CENTER);
-        canvas.drawText("!", size / 2f, size / 2f + 12f, textPaint);
+        RectF rect = new RectF(3f, 3f, pillW - 3f, pillH - 1f);
+        canvas.drawRoundRect(rect, 24f, 24f, bgPaint);
+        canvas.drawRoundRect(rect, 24f, 24f, strokePaint);
 
-        hazardIconCache = new BitmapDrawable(context.getResources(), bitmap);
-        return hazardIconCache;
+        // Segitiga penunjuk ke titik persis di jalan
+        Path pointer = new Path();
+        pointer.moveTo(pillW / 2f - 10f, pillH - 2f);
+        pointer.lineTo(pillW / 2f + 10f, pillH - 2f);
+        pointer.lineTo(pillW / 2f, pillH + pointerH);
+        pointer.close();
+        canvas.drawPath(pointer, bgPaint);
+
+        canvas.drawText(label, pillW / 2f, pillH / 2f + 10f, textPaint);
+
+        Drawable drawable = new BitmapDrawable(context.getResources(), bitmap);
+        hazardBadgeCache.put(type, drawable);
+        return drawable;
     }
 
     public void clearConvoyMarkers() {
@@ -237,6 +337,14 @@ public class OsmMapHelper {
             mapView.getOverlays().remove(m);
         }
         hazardMarkers.clear();
+        if (activeRouteLine != null) {
+            mapView.getOverlays().remove(activeRouteLine);
+            activeRouteLine = null;
+        }
+        if (destinationMarker != null) {
+            destinationMarker.setEnabled(false);
+        }
+        setShowMyLocationMarker(true);
         mapView.invalidate();
     }
 
