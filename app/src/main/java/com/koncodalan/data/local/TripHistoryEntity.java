@@ -1,0 +1,19 @@
+package com.koncodalan.data.local;
+
+import androidx.room.Entity;
+import androidx.room.PrimaryKey;
+
+@Entity(tableName = "trip_history")
+public class TripHistoryEntity {
+
+    @PrimaryKey(autoGenerate = true)
+    public int id;
+
+    public String roomCode;
+    public String destinationName;
+    public long timestamp;
+    public double totalDistanceKm;
+    public int memberCount;
+    public long durationMinutes;
+    public String transitSummary;
+}

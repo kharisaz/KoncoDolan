@@ -1,0 +1,11 @@
+{
+  "route_name": "Simulasi Konvoi Surabaya",
+  "waypoints": [
+    { "lat": -7.282356, "lng": 112.794925, "label": "Start - Area ITS" },
+    { "lat": -7.289167, "lng": 112.790556, "label": "Bundaran ITS" },
+    { "lat": -7.280412, "lng": 112.781120, "label": "Jl. Kertajaya Indah" },
+    { "lat": -7.274950, "lng": 112.765400, "label": "Jl. Kertajaya" },
+    { "lat": -7.278210, "lng": 112.748900, "label": "Jl. Sulawesi" },
+    { "lat": -7.291347, "lng": 112.739821, "label": "Finish - Taman Bungkul" }
+  ]
+}

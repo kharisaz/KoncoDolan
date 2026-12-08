@@ -1,0 +1,91 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical"
+    android:padding="20dp">
+
+    <TextView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="Request Istirahat &amp; Transit"
+        android:textSize="18sp"
+        android:textStyle="bold" />
+
+    <!-- Panel Persetujuan Khusus Host jika ada Request Pending -->
+    <LinearLayout
+        android:id="@+id/layoutPendingApproval"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="10dp"
+        android:background="#FFF3E0"
+        android:orientation="vertical"
+        android:padding="12dp"
+        android:visibility="gone">
+
+        <TextView
+            android:id="@+id/tvPendingInfo"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Request Pending"
+            android:textStyle="bold" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:orientation="horizontal">
+
+            <Button
+                android:id="@+id/btnApproveTransit"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginEnd="8dp"
+                android:layout_weight="1"
+                android:backgroundTint="@color/status_ok"
+                android:text="Setujui" />
+
+            <Button
+                android:id="@+id/btnRejectTransit"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:backgroundTint="@color/status_sos"
+                android:text="Tolak" />
+        </LinearLayout>
+    </LinearLayout>
+
+    <TextView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="12dp"
+        android:text="Usulkan titik singgah terdekat ke AI Co-Pilot:" />
+
+    <Button
+        android:id="@+id/btnReqSpbu"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:text="Cari SPBU Terdekat" />
+
+    <Button
+        android:id="@+id/btnReqMasjid"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="6dp"
+        android:text="Cari Masjid / Mushola" />
+
+    <Button
+        android:id="@+id/btnReqRestArea"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="6dp"
+        android:text="Cari Rest Area / Warung" />
+
+    <Button
+        android:id="@+id/btnReqBengkel"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="6dp"
+        android:text="Cari Bengkel / Tambal Ban" />
+</LinearLayout>
