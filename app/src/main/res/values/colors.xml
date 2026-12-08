@@ -3,13 +3,33 @@
     <color name="black">#FF000000</color>
     <color name="white">#FFFFFFFF</color>
 
-    <!-- Warna Utama KoncoDalan -->
-    <color name="primary">#1E88E5</color>
-    <color name="primary_dark">#1565C0</color>
-    <color name="accent">#FF8F00</color>
+    <!-- Brand & Accent: Highway Emerald + Reflective Amber (Light / Daylight High-Contrast) -->
+    <color name="primary">#047857</color>
+    <color name="primary_dark">#065F46</color>
+    <color name="primary_container">#D1FAE5</color>
+    <color name="on_primary_container">#064E3B</color>
+    <color name="accent">#D97706</color>
+    <color name="accent_container">#FEF3C7</color>
+
+    <!-- Semantic Surface & Text (Light Mode) -->
+    <color name="surface_bg">#F4F6F5</color>
+    <color name="surface_card">#FFFFFF</color>
+    <color name="surface_card_translucent">#F5FFFFFF</color>
+    <color name="surface_subtle">#EEF2F1</color>
+    <color name="stroke_subtle">#DCE3E1</color>
+    <color name="text_primary">#111827</color>
+    <color name="text_secondary">#4B5563</color>
+    <color name="drag_handle">#CBD5E1</color>
+
+    <!-- Cockpit Telemetry & Status Pill -->
+    <color name="cockpit_pill_bg">#EB0F172A</color>
+    <color name="cockpit_pill_text">#F8FAFC</color>
 
     <!-- Status Konvoi -->
-    <color name="status_ok">#2E7D32</color>
-    <color name="status_warning">#F9A825</color>
-    <color name="status_sos">#D32F2F</color>
+    <color name="status_ok">#059669</color>
+    <color name="status_ok_container">#D1FAE5</color>
+    <color name="status_warning">#D97706</color>
+    <color name="status_sos">#DC2626</color>
+    <color name="status_sos_container">#FEE2E2</color>
+    <color name="status_sweeper">#7C3AED</color>
 </resources>

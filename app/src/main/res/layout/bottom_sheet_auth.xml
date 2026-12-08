@@ -1,28 +1,71 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
+    android:background="@color/surface_card"
+    android:gravity="center_horizontal"
     android:orientation="vertical"
-    android:padding="24dp">
+    android:paddingHorizontal="24dp"
+    android:paddingTop="12dp"
+    android:paddingBottom="28dp">
+
+    <View
+        android:layout_width="40dp"
+        android:layout_height="4dp"
+        android:layout_marginBottom="20dp"
+        android:background="@drawable/bg_drag_handle" />
+
+    <com.google.android.material.card.MaterialCardView
+        android:layout_width="56dp"
+        android:layout_height="56dp"
+        app:cardBackgroundColor="@color/primary_container"
+        app:cardCornerRadius="28dp"
+        app:cardElevation="0dp">
+
+        <ImageView
+            android:layout_width="28dp"
+            android:layout_height="28dp"
+            android:layout_gravity="center"
+            android:contentDescription="Akun KoncoDalan"
+            android:src="@drawable/ic_person"
+            app:tint="@color/primary" />
+    </com.google.android.material.card.MaterialCardView>
 
     <TextView
+        android:id="@+id/tvAuthTitle"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:text="Masuk ke Mode Konvoi"
+        android:layout_marginTop="16dp"
+        android:gravity="center"
+        android:text="Masuk ke KoncoDalan"
+        android:textColor="@color/text_primary"
         android:textSize="20sp"
         android:textStyle="bold" />
 
     <TextView
+        android:id="@+id/tvAuthSubtitle"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="6dp"
-        android:text="Login dengan akun Google agar posisi, profil, dan rombonganmu tersinkronisasi secara real-time." />
+        android:layout_marginTop="8dp"
+        android:gravity="center"
+        android:lineSpacingExtra="2dp"
+        android:text="Login dengan akun Google untuk menyimpan profil, riwayat perjalanan, dan sinkronisasi akunmu."
+        android:textColor="@color/text_secondary"
+        android:textSize="14sp" />
 
-    <Button
+    <com.google.android.material.button.MaterialButton
         android:id="@+id/btnGoogleSignIn"
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="16dp"
-        android:backgroundTint="@color/primary"
-        android:text="Lanjutkan dengan Google" />
+        android:layout_height="54dp"
+        android:layout_marginTop="22dp"
+        android:text="Lanjutkan dengan Google"
+        android:textAllCaps="false"
+        android:textSize="15sp"
+        android:textStyle="bold"
+        app:backgroundTint="@color/primary"
+        app:cornerRadius="16dp"
+        app:icon="@drawable/ic_google"
+        app:iconGravity="textStart"
+        app:iconSize="18dp" />
 </LinearLayout>

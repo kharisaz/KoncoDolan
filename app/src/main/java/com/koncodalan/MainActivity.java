@@ -90,14 +90,25 @@ public class MainActivity extends AppCompatActivity {
     private VoicePttHelper voicePttHelper;
     private TtsManager ttsManager;
 
-    private LinearLayout layoutSearchBar;
-    private LinearLayout layoutConvoyHud;
+    private View layoutSearchBar;
+    private View layoutQuickPoi;
+    private View layoutRegularDock;
+    private View layoutConvoyHud;
+    private com.google.android.material.card.MaterialCardView cardGapMeter;
+    private View cardLogChat;
     private TextView tvRoomInfo;
     private TextView tvGapMeter;
+    private TextView tvSpeedPrimary;
+    private TextView tvTelemetry;
     private TextView tvLogChat;
     private EditText etSearch;
     private Button btnHostConvoyAction;
     private Button btnResumeMainDest;
+    private Button btnPtt;
+    private float lastSpeedKmh = 0f;
+    private float lastAzimuthDeg = 0f;
+    private boolean isManualMapDark = false;
+    private List<GeoPoint> lastDrawnRoutePoints = new ArrayList<>();
     private final List<String> recentLogs = new ArrayList<>();
     private final List<Member> latestMembers = new ArrayList<>();
 
@@ -129,13 +140,20 @@ public class MainActivity extends AppCompatActivity {
 
         mapView = findViewById(R.id.mapView);
         layoutSearchBar = findViewById(R.id.layoutSearchBar);
+        layoutQuickPoi = findViewById(R.id.layoutQuickPoi);
+        layoutRegularDock = findViewById(R.id.layoutRegularDock);
         etSearch = findViewById(R.id.etSearchDestination);
         layoutConvoyHud = findViewById(R.id.layoutConvoyHud);
+        cardGapMeter = findViewById(R.id.cardGapMeter);
+        cardLogChat = findViewById(R.id.cardLogChat);
         tvRoomInfo = findViewById(R.id.tvRoomInfo);
         tvGapMeter = findViewById(R.id.tvGapMeter);
+        tvSpeedPrimary = findViewById(R.id.tvSpeedPrimary);
+        tvTelemetry = findViewById(R.id.tvTelemetry);
         tvLogChat = findViewById(R.id.tvLogChat);
         btnHostConvoyAction = findViewById(R.id.btnHostConvoyAction);
         btnResumeMainDest = findViewById(R.id.btnResumeMainDest);
+        btnPtt = findViewById(R.id.btnPtt);
 
         loadCachedLastLocation();
 
@@ -183,12 +201,28 @@ public class MainActivity extends AppCompatActivity {
     private void onNewUserLocation(Location loc) {
         lastLat = loc.getLatitude();
         lastLng = loc.getLongitude();
+        lastSpeedKmh = loc.getSpeed() * 3.6f;
         saveCachedLastLocation(lastLat, lastLng);
         mapHelper.updateMyLocation(lastLat, lastLng);
+        updateTelemetryPill();
         // Fokuskan kamera ke posisi user hanya sekali di awal
         if (!hasCenteredToUser) {
             hasCenteredToUser = true;
             mapHelper.centerTo(lastLat, lastLng);
+        }
+    }
+
+    private void updateTelemetryPill() {
+        if (tvTelemetry == null || tvSpeedPrimary == null) return;
+        int spd = Math.round(lastSpeedKmh);
+        int deg = Math.round(lastAzimuthDeg);
+        tvSpeedPrimary.setText(spd + " km/j  •  " + deg + "°");
+        if (lastRouteDistanceKm > 0.0) {
+            tvTelemetry.setText(String.format(java.util.Locale.getDefault(),
+                    "%.1f km  •  %d mnt  •  Info sensor",
+                    lastRouteDistanceKm, Math.round(lastRouteDurationMin)));
+        } else {
+            tvTelemetry.setText("Siap navigasi  •  Tap info sensor");
         }
     }
 
@@ -225,8 +259,12 @@ public class MainActivity extends AppCompatActivity {
                 runOnUiThread(() -> mapHelper.setDarkMode(isDark)));
 
         compassHelper = new CompassHelper(this, azimuth -> {
+            lastAzimuthDeg = azimuth;
             ConvoyForegroundService.latestCompassAzimuth = azimuth;
-            runOnUiThread(() -> mapHelper.updateMyLocationBearing(azimuth));
+            runOnUiThread(() -> {
+                mapHelper.updateMyLocationBearing(azimuth);
+                updateTelemetryPill();
+            });
         });
 
         crashDetector = new CrashDetector(this, (gForce, rot) -> {
@@ -273,10 +311,28 @@ public class MainActivity extends AppCompatActivity {
             });
         });
 
+        findViewById(R.id.btnAccount).setOnClickListener(v -> showAccountDialog());
+        findViewById(R.id.chipQuickSpbu).setOnClickListener(v -> findQuickSoloPoi("SPBU"));
+        findViewById(R.id.chipQuickMasjid).setOnClickListener(v -> findQuickSoloPoi("MASJID"));
+        findViewById(R.id.chipQuickRest).setOnClickListener(v -> findQuickSoloPoi("REST_AREA"));
+        findViewById(R.id.chipQuickBengkel).setOnClickListener(v -> findQuickSoloPoi("BENGKEL"));
+
+        findViewById(R.id.cardTelemetry).setOnClickListener(v -> showLiveSensorDialog());
+        com.google.android.material.floatingactionbutton.FloatingActionButton fabTheme =
+                findViewById(R.id.fabToggleMapTheme);
+        fabTheme.setOnClickListener(v -> {
+            isManualMapDark = !isManualMapDark;
+            mapHelper.setDarkMode(isManualMapDark);
+            fabTheme.setImageResource(isManualMapDark ? R.drawable.ic_light_mode : R.drawable.ic_dark_mode);
+            Toast.makeText(this, isManualMapDark ? "Peta mode malam" : "Peta mode siang", Toast.LENGTH_SHORT).show();
+        });
+        findViewById(R.id.fabRecenter).setOnClickListener(v -> mapHelper.centerTo(lastLat, lastLng));
+
         findViewById(R.id.btnHistory).setOnClickListener(v ->
                 startActivity(new Intent(this, HistoryActivity.class)));
 
-        findViewById(R.id.btnConvoyMode).setOnClickListener(v -> openConvoyFlow(null));
+        findViewById(R.id.btnJoinShortcut).setOnClickListener(v -> openConvoyFlow(null, true));
+        findViewById(R.id.btnConvoyMode).setOnClickListener(v -> openConvoyFlow(null, false));
 
         findViewById(R.id.btnRequestTransit).setOnClickListener(v -> {
             TransitBottomSheet sheet = new TransitBottomSheet();
@@ -327,9 +383,9 @@ public class MainActivity extends AppCompatActivity {
             }
         });
 
-        tvGapMeter.setOnClickListener(v -> {
-            if (isHost && activeRoomCode != null) {
-                showPickSweeperDialog();
+        cardGapMeter.setOnClickListener(v -> {
+            if (activeRoomCode != null) {
+                showRiderRosterDialog();
             }
         });
 
@@ -346,7 +402,7 @@ public class MainActivity extends AppCompatActivity {
             startActivity(Intent.createChooser(sendIntent, "Bagikan Undangan Konvoi"));
         });
 
-        findViewById(R.id.btnPtt).setOnTouchListener((v, event) -> {
+        btnPtt.setOnTouchListener((v, event) -> {
             if (event.getAction() == MotionEvent.ACTION_DOWN) {
                 if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO)
                         != PackageManager.PERMISSION_GRANTED) {
@@ -357,9 +413,13 @@ public class MainActivity extends AppCompatActivity {
                     );
                     return true;
                 }
+                v.animate().scaleX(0.95f).scaleY(0.95f).setDuration(100).start();
+                btnPtt.setText("Mendengarkan... (Lepas)");
                 voicePttHelper.startListening();
                 return true;
-            } else if (event.getAction() == MotionEvent.ACTION_UP) {
+            } else if (event.getAction() == MotionEvent.ACTION_UP || event.getAction() == MotionEvent.ACTION_CANCEL) {
+                v.animate().scaleX(1f).scaleY(1f).setDuration(100).start();
+                btnPtt.setText(R.string.btn_ptt_hold);
                 if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO)
                         == PackageManager.PERMISSION_GRANTED) {
                     voicePttHelper.stopListening();
@@ -371,17 +431,26 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void openConvoyFlow(String prefillCode) {
+        openConvoyFlow(prefillCode, prefillCode != null && !prefillCode.isEmpty());
+    }
+
+    private void openConvoyFlow(String prefillCode, boolean openJoinTab) {
         if (FirebaseAuth.getInstance().getCurrentUser() == null) {
             AuthBottomSheet authSheet = new AuthBottomSheet();
-            authSheet.setAuthSuccessListener(() -> showLobbySheet(prefillCode));
+            authSheet.setCopy(
+                    "Masuk untuk Mulai Konvoi",
+                    "Login dengan akun Google agar lokasi dan status rombonganmu tersinkronisasi secara real-time."
+            );
+            authSheet.setAuthSuccessListener(() -> showLobbySheet(prefillCode, openJoinTab));
             authSheet.show(getSupportFragmentManager(), "AuthSheet");
         } else {
-            showLobbySheet(prefillCode);
+            showLobbySheet(prefillCode, openJoinTab);
         }
     }
 
-    private void showLobbySheet(String prefillCode) {
+    private void showLobbySheet(String prefillCode, boolean openJoinTab) {
         LobbyBottomSheet lobby = new LobbyBottomSheet();
+        lobby.setOpenJoinTab(openJoinTab);
         lobby.setPrefillCode(prefillCode);
         lobby.setCurrentLocation(lastLat, lastLng);
         lobby.setDestination(destName, destLat, destLng);
@@ -400,13 +469,16 @@ public class MainActivity extends AppCompatActivity {
         this.sosIncidentCount = 0;
         mapHelper.setSweeperUid(null);
         layoutSearchBar.setVisibility(View.GONE);
-        tvGapMeter.setVisibility(View.VISIBLE);
-        tvGapMeter.setText("Formasi Konvoi: Memuat posisi anggota...");
+        layoutQuickPoi.setVisibility(View.GONE);
+        layoutRegularDock.setVisibility(View.GONE);
+        cardLogChat.setVisibility(View.GONE);
+        cardGapMeter.setVisibility(View.VISIBLE);
+        tvGapMeter.setText("Formasi rapi  •  Memuat anggota...");
         layoutConvoyHud.setVisibility(View.VISIBLE);
         btnHostConvoyAction.setVisibility(host ? View.VISIBLE : View.GONE);
-        btnHostConvoyAction.setText("Mulai Konvoi");
+        btnHostConvoyAction.setText("Mulai jalan");
         btnResumeMainDest.setVisibility(View.GONE);
-        tvRoomInfo.setText("Room: " + roomCode + (host ? " (Host)" : " (Anggota)"));
+        tvRoomInfo.setText(roomCode + (host ? " · Host" : " · Anggota"));
 
         requestConvoyPermissions();
 
@@ -451,7 +523,7 @@ public class MainActivity extends AppCompatActivity {
             latestMembers.clear();
             latestMembers.addAll(members);
             lastMemberCount = members.size();
-            tvRoomInfo.setText("Room: " + roomCode + " | Anggota: " + lastMemberCount);
+            tvRoomInfo.setText(roomCode + " · " + lastMemberCount + " pengendara");
             mapHelper.updateMemberMarkers(members);
             updateGapMeter(members);
 
@@ -529,6 +601,8 @@ public class MainActivity extends AppCompatActivity {
             public void onRouteReady(List<GeoPoint> routePoints, double distanceKm, double durationMin) {
                 lastRouteDistanceKm = distanceKm;
                 lastRouteDurationMin = durationMin;
+                lastDrawnRoutePoints = new ArrayList<>(routePoints);
+                updateTelemetryPill();
                 mapHelper.drawRoute(routePoints);
             }
 
@@ -542,9 +616,37 @@ public class MainActivity extends AppCompatActivity {
         sb.append("Tujuan: ").append(destName)
                 .append(" | Sisa jarak: ").append(String.format(java.util.Locale.US, "%.1f", lastRouteDistanceKm))
                 .append(" km (estimasi ").append(Math.round(lastRouteDurationMin)).append(" menit). ");
-        sb.append("Jumlah anggota: ").append(latestMembers.size()).append(". ");
-        if (!latestMembers.isEmpty()) {
-            sb.append("Formasi: ").append(tvGapMeter.getText().toString().replace("\n", " | "));
+        if (latestMembers.isEmpty()) {
+            sb.append("Belum ada anggota lain di room.");
+            return sb.toString();
+        }
+        Member hostMember = findHostMember(latestMembers);
+        List<Member> sorted = new ArrayList<>(latestMembers);
+        if (hostMember != null) {
+            sorted.sort((a, b) -> {
+                float[] da = new float[1];
+                float[] db = new float[1];
+                Location.distanceBetween(hostMember.getLat(), hostMember.getLng(), a.getLat(), a.getLng(), da);
+                Location.distanceBetween(hostMember.getLat(), hostMember.getLng(), b.getLat(), b.getLng(), db);
+                return Float.compare(da[0], db[0]);
+            });
+        }
+        sb.append("Daftar pengendara (urut depan ke belakang): ");
+        for (int i = 0; i < sorted.size(); i++) {
+            Member m = sorted.get(i);
+            int dist = 0;
+            if (hostMember != null) {
+                float[] d = new float[1];
+                Location.distanceBetween(hostMember.getLat(), hostMember.getLng(), m.getLat(), m.getLng(), d);
+                dist = Math.round(d[0]);
+            }
+            if (i > 0) sb.append("; ");
+            sb.append(i + 1).append(". ").append(m.getName() != null ? m.getName() : "Rider");
+            if (hostMember != null && m.getUid().equals(hostMember.getUid())) sb.append(" [Host]");
+            if (sweeperUid != null && sweeperUid.equals(m.getUid())) sb.append(" [Sweeper]");
+            sb.append(" (jarak ").append(dist).append("m, ")
+                    .append(Math.round(m.getSpeed())).append(" km/j, status ")
+                    .append(m.getStatus()).append(")");
         }
         return sb.toString();
     }
@@ -626,6 +728,7 @@ public class MainActivity extends AppCompatActivity {
 
     private void showCrashCountdownDialog() {
         View dialogView = getLayoutInflater().inflate(R.layout.dialog_crash_countdown, null);
+        TextView tvCountNumber = dialogView.findViewById(R.id.tvCountdownNumber);
         TextView tvCount = dialogView.findViewById(R.id.tvCountdown);
         Button btnCancel = dialogView.findViewById(R.id.btnCancelSos);
 
@@ -633,15 +736,31 @@ public class MainActivity extends AppCompatActivity {
                 .setView(dialogView)
                 .setCancelable(false)
                 .create();
+        if (dialog.getWindow() != null) {
+            dialog.getWindow().setBackgroundDrawableResource(android.R.color.transparent);
+        }
+
+        android.os.Vibrator vibrator = (android.os.Vibrator) getSystemService(VIBRATOR_SERVICE);
+        if (vibrator != null && vibrator.hasVibrator()) {
+            long[] pattern = {0, 400, 300};
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                vibrator.vibrate(android.os.VibrationEffect.createWaveform(pattern, 0));
+            } else {
+                vibrator.vibrate(pattern, 0);
+            }
+        }
 
         CountDownTimer timer = new CountDownTimer(10000, 1000) {
             @Override
             public void onTick(long millisUntilFinished) {
-                tvCount.setText("Mengirim SOS dalam " + (millisUntilFinished / 1000) + " detik...");
+                long sec = Math.max(1, millisUntilFinished / 1000);
+                if (tvCountNumber != null) tvCountNumber.setText(String.valueOf(sec));
+                tvCount.setText("Mengirim SOS ke rombongan dalam " + sec + " detik...");
             }
 
             @Override
             public void onFinish() {
+                if (vibrator != null) vibrator.cancel();
                 dialog.dismiss();
                 sosIncidentCount++;
                 FirebaseUser u = FirebaseAuth.getInstance().getCurrentUser();
@@ -654,6 +773,7 @@ public class MainActivity extends AppCompatActivity {
         }.start();
 
         btnCancel.setOnClickListener(v -> {
+            if (vibrator != null) vibrator.cancel();
             timer.cancel();
             dialog.dismiss();
         });
@@ -701,10 +821,13 @@ public class MainActivity extends AppCompatActivity {
         roomHostUid = null;
         sosIncidentCount = 0;
         mapHelper.setSweeperUid(null);
-        tvLogChat.setText("Log konvoi aktif...");
-        tvGapMeter.setVisibility(View.GONE);
+        tvLogChat.setText("");
+        cardLogChat.setVisibility(View.GONE);
+        cardGapMeter.setVisibility(View.GONE);
         layoutConvoyHud.setVisibility(View.GONE);
+        layoutRegularDock.setVisibility(View.VISIBLE);
         layoutSearchBar.setVisibility(View.VISIBLE);
+        layoutQuickPoi.setVisibility(View.VISIBLE);
         Toast.makeText(this,
                 saveHistory ? "Konvoi berakhir & riwayat disimpan" : "Keluar dari room",
                 Toast.LENGTH_SHORT).show();
@@ -735,6 +858,9 @@ public class MainActivity extends AppCompatActivity {
         AlertDialog dialog = new AlertDialog.Builder(this)
                 .setView(view)
                 .create();
+        if (dialog.getWindow() != null) {
+            dialog.getWindow().setBackgroundDrawableResource(android.R.color.transparent);
+        }
 
         view.findViewById(R.id.btnShareSummary).setOnClickListener(v -> {
             String shareText = "Rekap Touring KoncoDalan\n" + badgeText + "\n\n" + detailText;
@@ -747,111 +873,228 @@ public class MainActivity extends AppCompatActivity {
         dialog.show();
     }
 
+    // Smart Convoy Status Pill: selalu 1 baris, tidak crowded walau 20+ pengendara
     private void updateGapMeter(List<Member> members) {
         if (members == null || members.isEmpty()) {
-            tvGapMeter.setText("Formasi Konvoi: Menunggu anggota...");
+            tvGapMeter.setText("Menunggu pengendara bergabung...");
             return;
         }
+        Member hostMember = findHostMember(members);
+        float maxSpanMeters = 0f;
+        int laggingCount = 0;
+        String laggingName = "";
+        int laggingDist = 0;
+        String sosName = null;
+
+        for (Member m : members) {
+            if ("SOS".equals(m.getStatus())) {
+                sosName = m.getName();
+            }
+            if (hostMember != null && !m.getUid().equals(hostMember.getUid())) {
+                float[] d = new float[1];
+                Location.distanceBetween(hostMember.getLat(), hostMember.getLng(), m.getLat(), m.getLng(), d);
+                maxSpanMeters = Math.max(maxSpanMeters, d[0]);
+                if (d[0] > 500f) {
+                    laggingCount++;
+                    if (d[0] > laggingDist) {
+                        laggingDist = Math.round(d[0]);
+                        laggingName = m.getName() != null ? m.getName().split(" ")[0] : "Rider";
+                    }
+                }
+            }
+        }
+
+        if (sosName != null) {
+            tvGapMeter.setText("DARURAT SOS: " + sosName + " butuh bantuan!  •  Tap lihat ▾");
+            cardGapMeter.setCardBackgroundColor(ContextCompat.getColor(this, R.color.status_sos));
+        } else if (laggingCount > 0) {
+            tvGapMeter.setText("⚠ " + laggingCount + " tertinggal (" + laggingName + " " + laggingDist + "m)  •  Tap lihat ▾");
+            cardGapMeter.setCardBackgroundColor(ContextCompat.getColor(this, R.color.status_warning));
+        } else {
+            tvGapMeter.setText("Formasi rapi  •  " + members.size() + " pengendara  •  Rentang "
+                    + Math.round(maxSpanMeters) + "m  ▾");
+            cardGapMeter.setCardBackgroundColor(ContextCompat.getColor(this, R.color.cockpit_pill_bg));
+        }
+    }
+
+    private Member findHostMember(List<Member> members) {
+        if (members == null || members.isEmpty()) return null;
         FirebaseUser currentUser = FirebaseAuth.getInstance().getCurrentUser();
         String anchorUid = roomHostUid != null ? roomHostUid
                 : (isHost && currentUser != null ? currentUser.getUid() : members.get(0).getUid());
-
-        Member anchor = members.get(0);
         for (Member m : members) {
-            if (anchorUid.equals(m.getUid())) {
-                anchor = m;
-                break;
-            }
+            if (anchorUid.equals(m.getUid())) return m;
         }
-
-        final Member hostMember = anchor;
-        List<Member> sorted = new ArrayList<>(members);
-        sorted.sort((a, b) -> {
-            float[] da = new float[1];
-            float[] db = new float[1];
-            Location.distanceBetween(hostMember.getLat(), hostMember.getLng(), a.getLat(), a.getLng(), da);
-            Location.distanceBetween(hostMember.getLat(), hostMember.getLng(), b.getLat(), b.getLng(), db);
-            return Float.compare(da[0], db[0]);
-        });
-
-        StringBuilder chain = new StringBuilder();
-        float maxSpanMeters = 0f;
-        float prevDist = 0f;
-        for (int i = 0; i < sorted.size(); i++) {
-            Member m = sorted.get(i);
-            float[] d = new float[1];
-            Location.distanceBetween(hostMember.getLat(), hostMember.getLng(), m.getLat(), m.getLng(), d);
-            float distFromHost = d[0];
-            maxSpanMeters = Math.max(maxSpanMeters, distFromHost);
-
-            if (i > 0) {
-                int gap = Math.round(Math.abs(distFromHost - prevDist));
-                chain.append(" ── ").append(gap).append("m");
-                if (distFromHost > 500f) chain.append(" ⚠");
-                chain.append(" ── ");
-            }
-            String shortName = m.getName() != null ? m.getName().split(" ")[0] : "Rider";
-            boolean isSwp = sweeperUid != null && sweeperUid.equals(m.getUid());
-            chain.append("[").append(shortName);
-            if (m.getUid().equals(hostMember.getUid())) chain.append("★");
-            if (isSwp) chain.append("/SWP");
-            chain.append("]");
-            prevDist = distFromHost;
-        }
-
-        String footer = "\nRentang konvoi: " + Math.round(maxSpanMeters) + "m"
-                + (isHost ? " | Tap untuk pilih Sweeper" : "");
-        tvGapMeter.setText(chain + footer);
+        return members.get(0);
     }
 
-    private void showPickSweeperDialog() {
+    private void showRiderRosterDialog() {
         if (latestMembers.isEmpty()) return;
-        String[] names = new String[latestMembers.size()];
-        for (int i = 0; i < latestMembers.size(); i++) {
-            Member m = latestMembers.get(i);
-            names[i] = (m.getName() != null ? m.getName() : "Rider") + " (" + m.getVehicleType() + ")";
+        Member hostMember = findHostMember(latestMembers);
+        List<Member> sorted = new ArrayList<>(latestMembers);
+        if (hostMember != null) {
+            sorted.sort((a, b) -> {
+                float[] da = new float[1];
+                float[] db = new float[1];
+                Location.distanceBetween(hostMember.getLat(), hostMember.getLng(), a.getLat(), a.getLng(), da);
+                Location.distanceBetween(hostMember.getLat(), hostMember.getLng(), b.getLat(), b.getLng(), db);
+                return Float.compare(da[0], db[0]);
+            });
         }
+
+        String[] items = new String[sorted.size()];
+        for (int i = 0; i < sorted.size(); i++) {
+            Member m = sorted.get(i);
+            int dist = 0;
+            if (hostMember != null) {
+                float[] d = new float[1];
+                Location.distanceBetween(hostMember.getLat(), hostMember.getLng(), m.getLat(), m.getLng(), d);
+                dist = Math.round(d[0]);
+            }
+            String role = "";
+            if (hostMember != null && m.getUid().equals(hostMember.getUid())) role = " [Host]";
+            if (sweeperUid != null && sweeperUid.equals(m.getUid())) role += " [Sweeper]";
+            items[i] = (i + 1) + ". " + m.getName() + role + " (" + m.getVehicleType() + ")\n"
+                    + "    Jarak: " + dist + "m • " + Math.round(m.getSpeed()) + " km/j • " + m.getStatus();
+        }
+
         new AlertDialog.Builder(this)
-                .setTitle("Pilih Sweeper (Penjaga Belakang)")
-                .setItems(names, (dialog, which) -> {
-                    Member chosen = latestMembers.get(which);
-                    roomManager.setSweeper(activeRoomCode, chosen.getUid());
-                    roomManager.sendBroadcast(activeRoomCode, "Host",
-                            chosen.getName() + " ditunjuk sebagai Sweeper penjaga belakang rombongan.");
+                .setTitle(isHost ? "Daftar Rombongan (Tap = Jadikan Sweeper)" : "Daftar Rombongan")
+                .setItems(items, (dialog, which) -> {
+                    Member chosen = sorted.get(which);
+                    mapHelper.centerTo(chosen.getLat(), chosen.getLng());
+                    if (isHost && activeRoomCode != null) {
+                        roomManager.setSweeper(activeRoomCode, chosen.getUid());
+                        roomManager.sendBroadcast(activeRoomCode, "Host",
+                                chosen.getName() + " ditunjuk sebagai Sweeper penjaga belakang.");
+                    }
                 })
+                .setPositiveButton("Tutup", null)
                 .show();
     }
 
     private void showDemoBotDialog() {
         if (activeRoomCode == null) return;
         String[] options = {
-                "Jalankan 2 Bot Konvoi",
-                "Jalankan 3 Bot Konvoi",
-                "Jalankan 4 Bot Konvoi",
-                "Jalankan 5 Bot Konvoi",
-                "Simulasi Bot Tertinggal (> 500 m)",
-                "Hentikan Semua Bot"
+                "Jalankan 2 Bot (Ikuti Rute Aktif)",
+                "Jalankan 3 Bot (Ikuti Rute Aktif)",
+                "Jalankan 5 Bot (Ikuti Rute Aktif)",
+                "Skenario: Bot Tertinggal (> 500 m) + AI",
+                "Skenario: Bot Minta Singgah (Masjid)",
+                "Skenario: Bot Berhenti Mendadak (Kuning)",
+                "Skenario: Bot Sinyal Hilang (Abu-abu)",
+                "Skenario: Bot Darurat SOS (Merah)",
+                "Skenario: Bot Lapor Jalan Berlubang",
+                "Hentikan & Bersihkan Semua Bot"
         };
         new AlertDialog.Builder(this)
-                .setTitle("Mode Simulasi Demo")
+                .setTitle("Demo Director Panel")
                 .setItems(options, (dialog, which) -> {
-                    if (which <= 3) {
-                        int count = which + 2; // 2, 3, 4, atau 5 bot
-                        mockSimulator.startSimulation(activeRoomCode, count);
+                    if (which == 0 || which == 1 || which == 2) {
+                        int count = (which == 0) ? 2 : (which == 1 ? 3 : 5);
+                        mockSimulator.startSimulation(activeRoomCode, count, lastDrawnRoutePoints, lastLat, lastLng);
                         isBotRunning = true;
-                        Toast.makeText(this, count + " bot konvoi aktif", Toast.LENGTH_SHORT).show();
-                    } else if (which == 4) {
+                        Toast.makeText(this, count + " bot melaju mengikuti rute", Toast.LENGTH_SHORT).show();
+                    } else if (which == 3) {
                         mockSimulator.triggerLaggingBot(activeRoomCode, lastLat, lastLng);
-                        String msg = "Bot Rider 1 tertinggal lebih dari 500 meter! Disarankan turunkan kecepatan ke 40 km/jam selama 2 menit, AI mencari SPBU terdekat.";
+                        String msg = "Budi tertinggal lebih dari 500 meter! Disarankan turunkan kecepatan ke 40 km/jam selama 2 menit, AI mencari SPBU terdekat.";
                         ttsManager.speak(msg);
                         roomManager.sendBroadcast(activeRoomCode, "AI Strategist", msg);
                         requestTransitFromAi("SPBU");
+                    } else if (which == 4) {
+                        mockSimulator.triggerBotTransitRequest(activeRoomCode, lastLat, lastLng);
+                        Toast.makeText(this, "Bot Budi mengusulkan singgah di Masjid", Toast.LENGTH_SHORT).show();
+                    } else if (which == 5) {
+                        mockSimulator.triggerBotStopped(activeRoomCode, lastLat, lastLng);
+                        String msg = "Perhatian, Budi berhenti mendadak di jalur konvoi.";
+                        ttsManager.speak(msg);
+                        roomManager.sendBroadcast(activeRoomCode, "Monitor", msg);
+                    } else if (which == 6) {
+                        mockSimulator.triggerBotSignalLost(activeRoomCode, lastLat, lastLng);
+                        Toast.makeText(this, "Sinyal Budi terputus > 1 menit (Last Known Location)", Toast.LENGTH_SHORT).show();
+                    } else if (which == 7) {
+                        mockSimulator.triggerBotSos(activeRoomCode, lastLat, lastLng);
+                        String msg = "DARURAT SOS! Budi mengalami benturan dan membutuhkan bantuan segera!";
+                        ttsManager.speak(msg);
+                        roomManager.sendBroadcast(activeRoomCode, "DARURAT SOS", msg);
+                    } else if (which == 8) {
+                        mockSimulator.triggerBotHazard(activeRoomCode, lastLat, lastLng);
+                        String msg = "Hati-hati, Budi melaporkan jalan berlubang di depan!";
+                        ttsManager.speak(msg);
+                        roomManager.sendBroadcast(activeRoomCode, "Budi", msg);
                     } else {
                         mockSimulator.stopSimulation();
                         isBotRunning = false;
                         Toast.makeText(this, "Semua bot dihentikan", Toast.LENGTH_SHORT).show();
                     }
                 })
+                .show();
+    }
+
+    private void findQuickSoloPoi(String category) {
+        Toast.makeText(this, "Mencari " + category + " terdekat...", Toast.LENGTH_SHORT).show();
+        Map<String, Object> body = new HashMap<>();
+        body.put("category", category);
+        body.put("lat", lastLat);
+        body.put("lng", lastLng);
+        RetrofitClient.getAiService().findTransit(body).enqueue(new Callback<AiResponse>() {
+            @Override
+            public void onResponse(@NonNull Call<AiResponse> call, @NonNull Response<AiResponse> response) {
+                if (response.isSuccessful() && response.body() != null && response.body().getSuggestedLat() != 0.0) {
+                    AiResponse ai = response.body();
+                    destName = ai.getSuggestedName();
+                    destLat = ai.getSuggestedLat();
+                    destLng = ai.getSuggestedLng();
+                    mapHelper.centerTo(destLat, destLng);
+                    drawCurrentRoute(null);
+                    Toast.makeText(MainActivity.this, "Rute ke " + destName, Toast.LENGTH_SHORT).show();
+                } else {
+                    Toast.makeText(MainActivity.this, "Tidak ditemukan " + category + " terdekat", Toast.LENGTH_SHORT).show();
+                }
+            }
+
+            @Override
+            public void onFailure(@NonNull Call<AiResponse> call, @NonNull Throwable t) {
+                Toast.makeText(MainActivity.this, "Backend belum aktif untuk cari " + category, Toast.LENGTH_SHORT).show();
+            }
+        });
+    }
+
+    private void showAccountDialog() {
+        FirebaseUser user = FirebaseAuth.getInstance().getCurrentUser();
+        if (user == null) {
+            AuthBottomSheet authSheet = new AuthBottomSheet();
+            authSheet.setAuthSuccessListener(() ->
+                    Toast.makeText(this, "Selamat datang di KoncoDalan!", Toast.LENGTH_SHORT).show());
+            authSheet.show(getSupportFragmentManager(), "AuthSheet");
+            return;
+        }
+        String name = user.getDisplayName() != null ? user.getDisplayName() : "Pengendara";
+        String email = user.getEmail() != null ? user.getEmail() : "-";
+        new AlertDialog.Builder(this)
+                .setTitle("Akun KoncoDalan")
+                .setMessage("Nama: " + name + "\nEmail: " + email)
+                .setPositiveButton("Tutup", null)
+                .setNegativeButton("Keluar Akun", (d, w) -> {
+                    FirebaseAuth.getInstance().signOut();
+                    Toast.makeText(this, "Berhasil keluar akun", Toast.LENGTH_SHORT).show();
+                })
+                .show();
+    }
+
+    private void showLiveSensorDialog() {
+        float lux = lightSensorHelper.getLastLux();
+        String luxStr = lux >= 0 ? Math.round(lux) + " lux" : "Menunggu pembacaan";
+        String info = String.format(java.util.Locale.getDefault(),
+                "1. GPS: %.5f, %.5f (%d km/j)\n"
+                        + "2. Magnetometer (Kompas): %d°\n"
+                        + "3. Ambient Light: %s\n"
+                        + "4. Crash Detector (Accel+Gyro): Aktif (2.8G + rotasi)",
+                lastLat, lastLng, Math.round(lastSpeedKmh), Math.round(lastAzimuthDeg), luxStr);
+        new AlertDialog.Builder(this)
+                .setTitle("Live 4 Sensor Perangkat")
+                .setMessage(info)
+                .setPositiveButton("Tutup", null)
                 .show();
     }
 
@@ -873,7 +1116,7 @@ public class MainActivity extends AppCompatActivity {
 
     private void appendLogChat(String line) {
         recentLogs.add(line);
-        if (recentLogs.size() > 3) {
+        if (recentLogs.size() > 2) {
             recentLogs.remove(0);
         }
         StringBuilder sb = new StringBuilder();
@@ -881,6 +1124,7 @@ public class MainActivity extends AppCompatActivity {
             if (i > 0) sb.append("\n");
             sb.append(recentLogs.get(i));
         }
+        cardLogChat.setVisibility(View.VISIBLE);
         tvLogChat.setText(sb.toString());
     }
 

@@ -1,7 +1,7 @@
 <resources>
     <string name="app_name">KoncoDalan</string>
-    <string name="btn_convoy_mode">Mode Konvoi</string>
-    <string name="btn_ptt_hold">Tahan untuk Bicara (PTT)</string>
-    <string name="btn_request_rest">Request Istirahat</string>
-    <string name="btn_cancel_sos">SAYA BAIK-BAIK SAJA</string>
+    <string name="btn_convoy_mode">Buat Konvoi</string>
+    <string name="btn_ptt_hold">Tahan bicara</string>
+    <string name="btn_request_rest">Singgah</string>
+    <string name="btn_cancel_sos">Saya baik-baik saja</string>
 </resources>

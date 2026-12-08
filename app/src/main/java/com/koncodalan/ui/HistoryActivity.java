@@ -9,6 +9,7 @@ import androidx.annotation.NonNull;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
+import com.google.android.material.appbar.MaterialToolbar;
 import com.koncodalan.R;
 import com.koncodalan.data.local.AppDatabase;
 import com.koncodalan.data.local.TripHistoryEntity;
@@ -25,13 +26,35 @@ public class HistoryActivity extends AppCompatActivity {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_history);
 
+        MaterialToolbar toolbar = findViewById(R.id.toolbarHistory);
+        toolbar.setNavigationOnClickListener(v -> finish());
+
         RecyclerView rv = findViewById(R.id.rvTripHistory);
         TextView tvEmpty = findViewById(R.id.tvEmptyHistory);
+        TextView tvStatTrips = findViewById(R.id.tvStatTrips);
+        TextView tvStatKm = findViewById(R.id.tvStatKm);
+        TextView tvStatMin = findViewById(R.id.tvStatMin);
         rv.setLayoutManager(new LinearLayoutManager(this));
 
         AppDatabase.databaseWriteExecutor.execute(() -> {
             List<TripHistoryEntity> trips = AppDatabase.getInstance(this).tripHistoryDao().getAllTrips();
+            double totalKm = 0.0;
+            long totalMin = 0L;
+            if (trips != null) {
+                for (TripHistoryEntity t : trips) {
+                    totalKm += t.totalDistanceKm;
+                    totalMin += t.durationMinutes;
+                }
+            }
+            int tripCount = trips != null ? trips.size() : 0;
+            double finalKm = totalKm;
+            long finalMin = totalMin;
+
             runOnUiThread(() -> {
+                tvStatTrips.setText(String.valueOf(tripCount));
+                tvStatKm.setText(String.format(Locale.getDefault(), "%.1f km", finalKm));
+                tvStatMin.setText(finalMin + " mnt");
+
                 if (trips == null || trips.isEmpty()) {
                     tvEmpty.setVisibility(View.VISIBLE);
                 } else {
@@ -44,7 +67,7 @@ public class HistoryActivity extends AppCompatActivity {
 
     private static class HistoryAdapter extends RecyclerView.Adapter<HistoryAdapter.ViewHolder> {
         private final List<TripHistoryEntity> items;
-        private final SimpleDateFormat sdf = new SimpleDateFormat("dd MMM yyyy HH:mm", new Locale("id", "ID"));
+        private final SimpleDateFormat sdf = new SimpleDateFormat("dd MMM yyyy, HH:mm", new Locale("id", "ID"));
 
         HistoryAdapter(List<TripHistoryEntity> items) {
             this.items = items != null ? items : new ArrayList<>();
@@ -61,12 +84,13 @@ public class HistoryActivity extends AppCompatActivity {
         public void onBindViewHolder(@NonNull ViewHolder holder, int position) {
             TripHistoryEntity item = items.get(position);
             holder.tvDest.setText(item.destinationName);
+            holder.tvRoomBadge.setText(item.roomCode);
             String transitText = (item.transitSummary != null && !item.transitSummary.isEmpty())
                     ? "\nSinggah: " + item.transitSummary
                     : "";
             holder.tvMeta.setText(String.format(Locale.getDefault(),
-                    "Room: %s | %.1f km | %d mnt | %d Anggota%s",
-                    item.roomCode, item.totalDistanceKm, item.durationMinutes, item.memberCount, transitText));
+                    "%.1f km  •  %d mnt  •  %d pengendara%s",
+                    item.totalDistanceKm, item.durationMinutes, item.memberCount, transitText));
             holder.tvDate.setText(sdf.format(new Date(item.timestamp)));
         }
 
@@ -76,10 +100,12 @@ public class HistoryActivity extends AppCompatActivity {
         }
 
         static class ViewHolder extends RecyclerView.ViewHolder {
-            TextView tvDest, tvMeta, tvDate;
+            TextView tvDest, tvRoomBadge, tvMeta, tvDate;
+
             ViewHolder(@NonNull View itemView) {
                 super(itemView);
                 tvDest = itemView.findViewById(R.id.tvHistoryDestination);
+                tvRoomBadge = itemView.findViewById(R.id.tvHistoryRoomBadge);
                 tvMeta = itemView.findViewById(R.id.tvHistoryMeta);
                 tvDate = itemView.findViewById(R.id.tvHistoryDate);
             }

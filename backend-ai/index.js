@@ -23,6 +23,13 @@ const CATEGORY_OSM_TAG = {
   BENGKEL: '["shop"~"car_repair|motorcycle_repair"]',
 };
 
+const CATEGORY_NOMINATIM_QUERY = {
+  SPBU: "SPBU",
+  MASJID: "Masjid",
+  REST_AREA: "Restoran",
+  BENGKEL: "Bengkel",
+};
+
 function isValidCoord(lat, lng) {
   return (
     typeof lat === "number" &&
@@ -47,11 +54,52 @@ function haversineMeters(lat1, lng1, lat2, lng2) {
   return 2 * R * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
 }
 
+async function queryNominatimNearest(normCategory, lat, lng) {
+  const keyword = CATEGORY_NOMINATIM_QUERY[normCategory] || "SPBU";
+  const delta = 0.045; // ~5 km bounding box
+  const viewbox = `${lng - delta},${lat + delta},${lng + delta},${lat - delta}`;
+  const url =
+    `https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(keyword)}` +
+    `&format=json&limit=5&bounded=1&viewbox=${encodeURIComponent(viewbox)}`;
+
+  try {
+    const res = await fetch(url, {
+      headers: { "User-Agent": "KoncoDalanApp/1.0 (koncodalan-backend)" },
+      signal: AbortSignal.timeout(6000),
+    });
+    const items = await res.json();
+    if (Array.isArray(items) && items.length > 0) {
+      const candidates = items
+        .map((item) => {
+          const elLat = parseFloat(item.lat);
+          const elLng = parseFloat(item.lon);
+          if (!isValidCoord(elLat, elLng)) return null;
+          const shortName = (item.display_name || `${normCategory} Terdekat`).split(",")[0].trim();
+          return {
+            name: shortName,
+            lat: elLat,
+            lng: elLng,
+            distanceMeters: Math.round(haversineMeters(lat, lng, elLat, elLng)),
+          };
+        })
+        .filter(Boolean)
+        .sort((a, b) => a.distanceMeters - b.distanceMeters);
+
+      if (candidates.length > 0) {
+        return candidates[0];
+      }
+    }
+  } catch (err) {
+    console.error("Nominatim fallback error:", err.message);
+  }
+  return null;
+}
+
 async function queryOverpassNearest(category, lat, lng) {
   const normCategory = (category || "SPBU").toUpperCase();
   const tag = CATEGORY_OSM_TAG[normCategory] || CATEGORY_OSM_TAG.SPBU;
   const query = `
-    [out:json][timeout:10];
+    [out:json][timeout:6];
     (
       node${tag}(around:5000,${lat},${lng});
       way${tag}(around:5000,${lat},${lng});
@@ -64,12 +112,12 @@ async function queryOverpassNearest(category, lat, lng) {
       method: "POST",
       headers: { "Content-Type": "application/x-www-form-urlencoded" },
       body: new URLSearchParams({ data: query }),
+      signal: AbortSignal.timeout(5500),
     });
     const data = await res.json();
     const elements = data.elements || [];
 
     if (elements.length > 0) {
-      // Pilih kandidat yang paling dekat (utamakan yang memiliki nama jelas)
       const candidates = elements
         .map((el) => {
           const elLat = el.lat ?? el.center?.lat;
@@ -94,9 +142,16 @@ async function queryOverpassNearest(category, lat, lng) {
       }
     }
   } catch (err) {
-    console.error("Overpass error:", err.message);
+    console.error("Overpass error, mencoba fallback Nominatim:", err.message);
   }
 
+  // Lapis 2: Fallback ke Nominatim Search API (POI nyata, jarang timeout)
+  const nominatimResult = await queryNominatimNearest(normCategory, lat, lng);
+  if (nominatimResult) {
+    return nominatimResult;
+  }
+
+  // Lapis 3: Darurat offline
   return {
     name: `${normCategory} Terdekat (Rekomendasi)`,
     lat: lat + 0.004,
@@ -124,6 +179,7 @@ async function handleVoiceDispatch(req, res) {
       "- Jika pengendara minta cari bensin/SPBU, masjid/sholat, makan/istirahat/rest area, atau bengkel/ban bocor, set action_type = SUGGEST_TRANSIT dan isi category yang sesuai.\n" +
       "- Jika pengendara melaporkan bahaya (macet, lubang, hujan, kecelakaan), set action_type = ALERT_GROUP.\n" +
       "- Jika pengendara menanyakan kondisi rombongan, siapa paling belakang, jarak tersisa, atau estimasi waktu tiba, jawab langsung menggunakan data KONTEKS ROMBONGAN di bawah dan set action_type = NONE.\n" +
+      "- HANYA gunakan nama, jarak, dan status yang tertulis di KONTEKS ROMBONGAN. Dilarang mengarang nama atau jarak anggota; jika tidak ada data anggota lain, katakan jujur bahwa belum ada data anggota lain.\n" +
       "- reply_text wajib dalam bahasa Indonesia singkat (maksimal 2 kalimat), santai, jelas untuk dibacakan TTS.";
 
     const contextBlock = convoy_context

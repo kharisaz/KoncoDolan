@@ -26,6 +26,7 @@ public class LightSensorHelper implements SensorEventListener {
 
     private boolean currentDark = false;
     private boolean waitingForDark = false;
+    private float lastLux = -1f;
 
     private final Runnable switchToDarkRunnable;
 
@@ -54,9 +55,14 @@ public class LightSensorHelper implements SensorEventListener {
         handler.removeCallbacks(switchToDarkRunnable);
     }
 
+    public float getLastLux() {
+        return lastLux;
+    }
+
     @Override
     public void onSensorChanged(SensorEvent event) {
         float lux = event.values[0];
+        lastLux = lux;
         if (!currentDark) {
             if (lux < DARK_THRESHOLD_LUX && !waitingForDark) {
                 waitingForDark = true;

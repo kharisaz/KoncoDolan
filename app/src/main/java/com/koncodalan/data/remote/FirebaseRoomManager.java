@@ -228,11 +228,15 @@ public class FirebaseRoomManager {
     }
 
     public ValueEventListener listenBroadcast(String roomCode, BroadcastListener listener) {
+        final long attachedAtMs = System.currentTimeMillis() - 2000L;
         ValueEventListener vel = new ValueEventListener() {
             @Override
             public void onDataChange(@NonNull DataSnapshot snapshot) {
                 String sender = snapshot.child("sender").getValue(String.class);
                 String msg = snapshot.child("message").getValue(String.class);
+                Long ts = snapshot.child("timestamp").getValue(Long.class);
+                // Abaikan pesan broadcast lama yang dikirim sebelum user masuk room
+                if (ts != null && ts < attachedAtMs) return;
                 if (sender != null && msg != null) {
                     listener.onNewBroadcast(sender, msg);
                 }

@@ -6,6 +6,7 @@ import android.os.Bundle;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
+import android.widget.TextView;
 import android.widget.Toast;
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
@@ -32,9 +33,16 @@ public class AuthBottomSheet extends BottomSheetDialogFragment {
     private AuthSuccessListener listener;
     private GoogleSignInClient googleSignInClient;
     private FirebaseAuth firebaseAuth;
+    private String customTitle;
+    private String customSubtitle;
 
     public void setAuthSuccessListener(AuthSuccessListener listener) {
         this.listener = listener;
+    }
+
+    public void setCopy(String title, String subtitle) {
+        this.customTitle = title;
+        this.customSubtitle = subtitle;
     }
 
     private final ActivityResultLauncher<Intent> signInLauncher =
@@ -58,6 +66,11 @@ public class AuthBottomSheet extends BottomSheetDialogFragment {
                              @Nullable Bundle savedInstanceState) {
         View view = inflater.inflate(R.layout.bottom_sheet_auth, container, false);
         firebaseAuth = FirebaseAuth.getInstance();
+
+        TextView tvTitle = view.findViewById(R.id.tvAuthTitle);
+        TextView tvSubtitle = view.findViewById(R.id.tvAuthSubtitle);
+        if (customTitle != null) tvTitle.setText(customTitle);
+        if (customSubtitle != null) tvSubtitle.setText(customSubtitle);
 
         GoogleSignInOptions gso = new GoogleSignInOptions.Builder(GoogleSignInOptions.DEFAULT_SIGN_IN)
                 .requestIdToken(getString(R.string.default_web_client_id))

@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Brand & Accent: Emerald Glow + Amber Glow (Dark / Night Asphalt) -->
+    <color name="primary">#34D399</color>
+    <color name="primary_dark">#10B981</color>
+    <color name="primary_container">#064E3B</color>
+    <color name="on_primary_container">#D1FAE5</color>
+    <color name="accent">#FBBF24</color>
+    <color name="accent_container">#451A03</color>
+
+    <!-- Semantic Surface & Text (Dark Mode) -->
+    <color name="surface_bg">#0D1117</color>
+    <color name="surface_card">#161B22</color>
+    <color name="surface_card_translucent">#ED161B22</color>
+    <color name="surface_subtle">#21262D</color>
+    <color name="stroke_subtle">#30363D</color>
+    <color name="text_primary">#F0F6FC</color>
+    <color name="text_secondary">#8B949E</color>
+    <color name="drag_handle">#484F58</color>
+
+    <!-- Cockpit Telemetry & Status Pill -->
+    <color name="cockpit_pill_bg">#F0090D13</color>
+    <color name="cockpit_pill_text">#F0F6FC</color>
+
+    <!-- Status Konvoi -->
+    <color name="status_ok">#10B981</color>
+    <color name="status_ok_container">#052E16</color>
+    <color name="status_warning">#F59E0B</color>
+    <color name="status_sos">#EF4444</color>
+    <color name="status_sos_container">#450A0A</color>
+    <color name="status_sweeper">#A78BFA</color>
+</resources>

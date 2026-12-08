@@ -6,11 +6,12 @@ import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.EditText;
-import android.widget.RadioGroup;
+import android.widget.TextView;
 import android.widget.Toast;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import com.google.android.material.bottomsheet.BottomSheetDialogFragment;
+import com.google.android.material.button.MaterialButtonToggleGroup;
 import com.google.firebase.auth.FirebaseAuth;
 import com.google.firebase.auth.FirebaseUser;
 import com.koncodalan.R;
@@ -27,6 +28,7 @@ public class LobbyBottomSheet extends BottomSheetDialogFragment {
     private RoomJoinedListener listener;
     private FirebaseRoomManager roomManager;
     private String prefillCode;
+    private boolean openJoinTab = false;
     private double currentLat = -7.282356;
     private double currentLng = 112.794925;
     private double destLat = -7.291347;
@@ -39,6 +41,13 @@ public class LobbyBottomSheet extends BottomSheetDialogFragment {
 
     public void setPrefillCode(String code) {
         this.prefillCode = code;
+        if (!TextUtils.isEmpty(code)) {
+            this.openJoinTab = true;
+        }
+    }
+
+    public void setOpenJoinTab(boolean joinTab) {
+        this.openJoinTab = joinTab;
     }
 
     public void setCurrentLocation(double lat, double lng) {
@@ -59,11 +68,25 @@ public class LobbyBottomSheet extends BottomSheetDialogFragment {
         View view = inflater.inflate(R.layout.bottom_sheet_lobby, container, false);
         roomManager = new FirebaseRoomManager();
 
-        RadioGroup rgVehicle = view.findViewById(R.id.rgVehicleType);
+        MaterialButtonToggleGroup toggleMode = view.findViewById(R.id.toggleLobbyMode);
+        MaterialButtonToggleGroup toggleVehicle = view.findViewById(R.id.toggleVehicleType);
+        View panelCreate = view.findViewById(R.id.panelCreateRoom);
+        View panelJoin = view.findViewById(R.id.panelJoinRoom);
+        TextView tvDest = view.findViewById(R.id.tvLobbyDestination);
         EditText etRoomCode = view.findViewById(R.id.etRoomCode);
+
+        tvDest.setText("Tujuan: " + destName);
         if (!TextUtils.isEmpty(prefillCode)) {
             etRoomCode.setText(prefillCode);
         }
+
+        toggleMode.addOnButtonCheckedListener((group, checkedId, isChecked) -> {
+            if (!isChecked) return;
+            boolean isJoin = (checkedId == R.id.btnTabJoin);
+            panelCreate.setVisibility(isJoin ? View.GONE : View.VISIBLE);
+            panelJoin.setVisibility(isJoin ? View.VISIBLE : View.GONE);
+        });
+        toggleMode.check(openJoinTab ? R.id.btnTabJoin : R.id.btnTabCreate);
 
         FirebaseUser user = FirebaseAuth.getInstance().getCurrentUser();
         if (user == null) {
@@ -72,7 +95,7 @@ public class LobbyBottomSheet extends BottomSheetDialogFragment {
         }
 
         view.findViewById(R.id.btnCreateRoom).setOnClickListener(v -> {
-            String vehicle = (rgVehicle.getCheckedRadioButtonId() == R.id.rbMobil) ? "MOBIL" : "MOTOR";
+            String vehicle = (toggleVehicle.getCheckedButtonId() == R.id.btnVehicleMobil) ? "MOBIL" : "MOTOR";
             String code = roomManager.generateRoomCode();
             RoomMeta meta = new RoomMeta(code, user.getUid(), destName, destLat, destLng, "WAITING", System.currentTimeMillis());
             Member host = buildMember(user, vehicle);
@@ -97,7 +120,7 @@ public class LobbyBottomSheet extends BottomSheetDialogFragment {
                 Toast.makeText(getContext(), "Masukkan kode room dulu", Toast.LENGTH_SHORT).show();
                 return;
             }
-            String vehicle = (rgVehicle.getCheckedRadioButtonId() == R.id.rbMobil) ? "MOBIL" : "MOTOR";
+            String vehicle = (toggleVehicle.getCheckedButtonId() == R.id.btnVehicleMobil) ? "MOBIL" : "MOTOR";
             Member member = buildMember(user, vehicle);
 
             roomManager.joinRoom(code, member, new FirebaseRoomManager.RoomCallback() {
