@@ -3,6 +3,11 @@ plugins {
     id("com.google.gms.google-services")
 }
 
+val debugAiUrl = (project.findProperty("KONCODALAN_AI_URL_DEBUG") as String?)
+    ?: "http://10.0.2.2:8000/"
+val releaseAiUrl = (project.findProperty("KONCODALAN_AI_URL_RELEASE") as String?)
+    ?: "https://api.koncodalan.app/"
+
 android {
     namespace = "com.koncodalan"
     compileSdk {
@@ -13,14 +18,23 @@ android {
         applicationId = "com.koncodalan"
         minSdk = 26
         targetSdk = 37
-        versionCode = 1
-        versionName = "1.0"
+        versionCode = 2
+        versionName = "2.0.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
+    buildFeatures {
+        buildConfig = true
+        viewBinding = true
+    }
+
     buildTypes {
+        debug {
+            buildConfigField("String", "AI_BASE_URL", "\"$debugAiUrl\"")
+        }
         release {
+            buildConfigField("String", "AI_BASE_URL", "\"$releaseAiUrl\"")
             optimization {
                 enable = false
             }
@@ -42,23 +56,22 @@ dependencies {
     androidTestImplementation(libs.ext.junit)
 
     // Peta OpenStreetMap (OSMDroid)
-    implementation("org.osmdroid:osmdroid-android:6.1.18")
+    implementation(libs.osmdroid.android)
 
     // Lokasi GPS (FusedLocationProviderClient)
-    implementation("com.google.android.gms:play-services-location:21.3.0")
+    implementation(libs.play.services.location)
 
     // Firebase (Auth Google + Realtime Database)
-    implementation(platform("com.google.firebase:firebase-bom:33.5.1"))
-    implementation("com.google.firebase:firebase-auth")
-    implementation("com.google.firebase:firebase-database")
-    implementation("com.google.android.gms:play-services-auth:21.2.0")
+    implementation(platform(libs.firebase.bom))
+    implementation(libs.firebase.auth)
+    implementation(libs.firebase.database)
+    implementation(libs.play.services.auth)
 
     // Networking (OSRM, Nominatim, Mini-Backend AI)
-    implementation("com.squareup.retrofit2:retrofit:2.11.0")
-    implementation("com.squareup.retrofit2:converter-gson:2.11.0")
+    implementation(libs.retrofit)
+    implementation(libs.retrofit.gson)
 
     // Local Database (Room SQLite - versi Java pakai annotationProcessor)
-    val roomVersion = "2.6.1"
-    implementation("androidx.room:room-runtime:$roomVersion")
-    annotationProcessor("androidx.room:room-compiler:$roomVersion")
+    implementation(libs.room.runtime)
+    annotationProcessor(libs.room.compiler)
 }

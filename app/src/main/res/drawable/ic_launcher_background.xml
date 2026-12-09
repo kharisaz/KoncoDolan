@@ -1,15 +1,30 @@
 <?xml version="1.0" encoding="utf-8"?>
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <!-- Latar Highway Emerald khas KoncoDalan -->
-    <path
-        android:fillColor="#047857"
-        android:pathData="M0,0h108v108h-108z" />
-    <!-- Lingkaran lembut di tengah untuk kedalaman visual -->
-    <path
-        android:fillColor="#065F46"
-        android:pathData="M54,14a40,40 0,1 0,0 80a40,40 0,1 0,0 -80z" />
+
+    <!-- Latar gradien halus Obsidian Slate ke Royal Indigo (selaras palet utama) -->
+    <path android:pathData="M0,0h108v108h-108z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:endX="108"
+                android:endY="108"
+                android:startX="0"
+                android:startY="0"
+                android:type="linear">
+                <item
+                    android:color="#3730A3"
+                    android:offset="0.0" />
+                <item
+                    android:color="#1E1B4B"
+                    android:offset="0.52" />
+                <item
+                    android:color="#0F172A"
+                    android:offset="1.0" />
+            </gradient>
+        </aapt:attr>
+    </path>
 </vector>

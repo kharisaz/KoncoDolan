@@ -4,12 +4,37 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <!-- Panah navigasi konvoi di dalam safe zone (24..84dp) -->
+
+    <!--
+        Logo KoncoDalan: Monogram "K" organik berbentuk jalur jalan berkelok halus
+        + 2 titik pendamping (Warm Brass sebagai pemandu depan, Indigo Pearl sebagai teman di belakang).
+        Simple, natural, elegan, dan berada rapi di safe-zone adaptive icon (28..80).
+    -->
+
+    <!-- Jalur utama kiri (pilar "K" / lintasan utama) -->
     <path
-        android:fillColor="#FFFFFF"
-        android:pathData="M54,28 L76,76 L54,65 L32,76 Z" />
-    <!-- Titik aksen Reflective Amber (penanda titik kumpul/rombongan) -->
+        android:fillColor="#00000000"
+        android:pathData="M37,32 L37,76"
+        android:strokeColor="#FFFFFF"
+        android:strokeLineCap="round"
+        android:strokeWidth="7.5" />
+
+    <!-- Jalur melengkung organik menyatu ke kanan atas & kanan bawah (siluet jalan + huruf K) -->
     <path
-        android:fillColor="#FBBF24"
-        android:pathData="M54,74m-5,0a5,5 0,1 1,10 0a5,5 0,1 1,-10 0" />
+        android:fillColor="#00000000"
+        android:pathData="M67,33 C58,44 50,51 41,54 C51,57 59,64 68,75"
+        android:strokeColor="#FFFFFF"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:strokeWidth="7.5" />
+
+    <!-- Titik pemandu depan (Warm Brass — aksen khas palet KoncoDalan) -->
+    <path
+        android:fillColor="#F59E0B"
+        android:pathData="M71,31m-5.5,0a5.5,5.5 0,1 1,11 0a5.5,5.5 0,1 1,-11 0" />
+
+    <!-- Titik pendamping / konco di jalur (Indigo Pearl lembut) -->
+    <path
+        android:fillColor="#C7D2FE"
+        android:pathData="M37,32m-3.2,0a3.2,3.2 0,1 1,6.4 0a3.2,3.2 0,1 1,-6.4 0" />
 </vector>

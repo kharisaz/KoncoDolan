@@ -9,8 +9,9 @@ public class Member {
     private double lng;
     private float speed;        // km/jam
     private float bearing;      // sudut arah kompas (0 - 360 derajat)
-    private String status;      // "OK", "LOW_FUEL", "REST_REQ", "SOS"
+    private String status;      // "OK", "STOPPED", "LOW_FUEL", "REST_REQ", "SOS"
     private long lastUpdated;
+    private boolean online = true;
 
     // Wajib ada untuk deserialisasi Firebase
     public Member() {}
@@ -28,6 +29,7 @@ public class Member {
         this.bearing = bearing;
         this.status = status;
         this.lastUpdated = lastUpdated;
+        this.online = true;
     }
 
     public String getUid() { return uid; }
@@ -59,4 +61,7 @@ public class Member {
 
     public long getLastUpdated() { return lastUpdated; }
     public void setLastUpdated(long lastUpdated) { this.lastUpdated = lastUpdated; }
+
+    public boolean isOnline() { return online; }
+    public void setOnline(boolean online) { this.online = online; }
 }

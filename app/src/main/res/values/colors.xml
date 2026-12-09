@@ -3,33 +3,43 @@
     <color name="black">#FF000000</color>
     <color name="white">#FFFFFFFF</color>
 
-    <!-- Brand & Accent: Highway Emerald + Reflective Amber (Light / Daylight High-Contrast) -->
-    <color name="primary">#047857</color>
-    <color name="primary_dark">#065F46</color>
-    <color name="primary_container">#D1FAE5</color>
-    <color name="on_primary_container">#064E3B</color>
-    <color name="accent">#D97706</color>
-    <color name="accent_container">#FEF3C7</color>
+    <!-- Brand Identity: Obsidian Slate + Royal Indigo + Warm Brass (Formal, Unik, Profesional) -->
+    <color name="primary">#3730A3</color>
+    <color name="primary_dark">#312E81</color>
+    <color name="on_primary_btn">#FFFFFF</color>
+    <color name="primary_container">#E0E7FF</color>
+    <color name="on_primary_container">#1E1B4B</color>
 
-    <!-- Semantic Surface & Text (Light Mode) -->
-    <color name="surface_bg">#F4F6F5</color>
+    <!-- Aksen Sekunder: Warm Brass / Amber Gold (Halus & Premium) -->
+    <color name="accent">#B45309</color>
+    <color name="accent_container">#FEF3C7</color>
+    <color name="on_accent_container">#78350F</color>
+
+    <!-- Semantic Surface & Text (Light Mode — Porcelain & Slate) -->
+    <color name="surface_bg">#F8FAFC</color>
     <color name="surface_card">#FFFFFF</color>
-    <color name="surface_card_translucent">#F5FFFFFF</color>
-    <color name="surface_subtle">#EEF2F1</color>
-    <color name="stroke_subtle">#DCE3E1</color>
-    <color name="text_primary">#111827</color>
-    <color name="text_secondary">#4B5563</color>
+    <color name="surface_card_translucent">#F8FFFFFF</color>
+    <color name="surface_subtle">#F1F5F9</color>
+    <color name="stroke_subtle">#E2E8F0</color>
+    <color name="text_primary">#0F172A</color>
+    <color name="text_secondary">#475569</color>
     <color name="drag_handle">#CBD5E1</color>
 
-    <!-- Cockpit Telemetry & Status Pill -->
-    <color name="cockpit_pill_bg">#EB0F172A</color>
+    <!-- Cockpit Telemetry & Status Pill (Obsidian Slate) -->
+    <color name="cockpit_pill_bg">#F20F172A</color>
     <color name="cockpit_pill_text">#F8FAFC</color>
 
-    <!-- Status Konvoi -->
-    <color name="status_ok">#059669</color>
+    <!-- Route & Status Konvoi -->
+    <color name="route_primary">#3730A3</color>
+    <color name="route_casing">#1E1B4B</color>
+    <color name="status_ok">#047857</color>
     <color name="status_ok_container">#D1FAE5</color>
-    <color name="status_warning">#D97706</color>
-    <color name="status_sos">#DC2626</color>
+    <color name="status_warning">#B45309</color>
+    <color name="status_warning_container">#FEF3C7</color>
+    <color name="status_sos">#B91C1C</color>
     <color name="status_sos_container">#FEE2E2</color>
-    <color name="status_sweeper">#7C3AED</color>
+    <color name="status_sweeper">#6D28D9</color>
+    <color name="status_sweeper_container">#EDE9FE</color>
+    <color name="status_offline">#64748B</color>
+    <color name="status_offline_container">#E2E8F0</color>
 </resources>

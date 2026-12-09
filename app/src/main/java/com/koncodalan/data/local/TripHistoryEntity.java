@@ -16,4 +16,11 @@ public class TripHistoryEntity {
     public int memberCount;
     public long durationMinutes;
     public String transitSummary;
+    public float avgSpeedKmh;
+    public float maxSpeedKmh;
+    public int sosCount;
+    public String role;
+    public String vehicleType;
+    public int hazardCount;
+    public String aiDebriefJson;
 }

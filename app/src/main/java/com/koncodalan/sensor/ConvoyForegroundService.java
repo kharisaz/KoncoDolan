@@ -4,12 +4,20 @@ import android.annotation.SuppressLint;
 import android.app.Notification;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
+import android.app.PendingIntent;
 import android.app.Service;
 import android.content.Intent;
 import android.location.Location;
+import android.media.AudioAttributes;
+import android.media.Ringtone;
+import android.media.RingtoneManager;
+import android.net.Uri;
 import android.os.Build;
+import android.os.CountDownTimer;
 import android.os.IBinder;
 import android.os.Looper;
+import android.os.VibrationEffect;
+import android.os.Vibrator;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.core.app.NotificationCompat;
@@ -19,64 +27,185 @@ import com.google.android.gms.location.LocationRequest;
 import com.google.android.gms.location.LocationResult;
 import com.google.android.gms.location.LocationServices;
 import com.google.android.gms.location.Priority;
+import com.koncodalan.MainActivity;
 import com.koncodalan.R;
+import com.koncodalan.data.local.PreferencesManager;
 import com.koncodalan.data.remote.FirebaseRoomManager;
+import com.koncodalan.util.Constants;
+import com.koncodalan.util.RoomCodeUtil;
 
+/**
+ * Foreground Service Konvoi:
+ * - Menjaga pelacakan GPS + Deteksi Benturan tetap hidup walau layar mati (START_REDELIVER_INTENT)
+ * - Adaptive GPS polling untuk hemat baterai saat berhenti > 30 detik
+ * - Akumulasi jarak tempuh GPS aktual, kecepatan rata-rata, dan kecepatan maksimum
+ * - Failsafe SOS Countdown di level Service dengan alarm suara + getar + Full-Screen Intent
+ *   sehingga SOS tetap terkirim meski Activity tertutup / layar terkunci
+ */
 public class ConvoyForegroundService extends Service {
 
-    public static final String EXTRA_ROOM_CODE = "room_code";
-    public static final String EXTRA_UID = "uid";
+    public static final String EXTRA_ROOM_CODE = "extra_room_code";
+    public static final String EXTRA_UID = "extra_uid";
+    public static final String EXTRA_USER_NAME = "extra_user_name";
+    public static final String EXTRA_SIMULATION = "extra_simulation";
+    public static final String EXTRA_SOS_SOURCE = "extra_sos_source";
+
+    public static final String ACTION_START = "com.koncodalan.action.START_CONVOY";
+    public static final String ACTION_TRIGGER_SOS = "com.koncodalan.action.TRIGGER_SOS";
+    public static final String ACTION_CANCEL_SOS = "com.koncodalan.action.CANCEL_SOS";
+    public static final String ACTION_REVOKE_SOS = "com.koncodalan.action.REVOKE_SOS";
+    public static final String ACTION_STOP = "com.koncodalan.action.STOP_CONVOY";
+
     public static volatile float latestCompassAzimuth = 0f;
-    private static final String CHANNEL_ID = "koncodalan_tracking";
-    private static final int NOTIF_ID = 101;
+
+    private static final String CHANNEL_TRACKING_ID = "koncodalan_tracking";
+    private static final String CHANNEL_SOS_ID = "koncodalan_sos_alert";
+    private static final int NOTIF_TRACKING_ID = 101;
+    private static final int NOTIF_SOS_ID = 102;
+
+    private static final long MOVING_INTERVAL_MS = 3500L;
+    private static final long STATIONARY_INTERVAL_MS = 10_000L;
+    private static final long STATIONARY_THRESHOLD_MS = 30_000L;
 
     private FusedLocationProviderClient fusedLocationClient;
     private LocationCallback locationCallback;
     private FirebaseRoomManager roomManager;
+    private CrashDetector crashDetector;
+    private PreferencesManager prefsManager;
 
     private String roomCode;
     private String uid;
+    private String userName = "Pengendara";
+    private boolean isSimulation = false;
+
+    private double lastLat = Double.NaN;
+    private double lastLng = Double.NaN;
+    private float lastSpeedKmh = 0f;
+    private double traveledDistanceMeters = 0.0;
+    private float maxSpeedKmh = 0f;
+    private double speedSumKmh = 0.0;
+    private int speedSampleCount = 0;
+
+    private long stationarySinceMs = 0L;
+    private boolean isInPowerSaveInterval = false;
+    private String myCurrentStatus = Constants.STATUS_OK;
+
+    private CountDownTimer sosTimer;
+    private Vibrator activeVibrator;
+    private Ringtone activeAlarmRingtone;
+    private String activeSosSource = Constants.SOS_SOURCE_CRASH;
 
     @Override
     public void onCreate() {
         super.onCreate();
         fusedLocationClient = LocationServices.getFusedLocationProviderClient(this);
         roomManager = new FirebaseRoomManager();
-        createNotificationChannel();
+        prefsManager = new PreferencesManager(this);
+        createNotificationChannels();
+
+        crashDetector = new CrashDetector(this, (gForce, rot) -> {
+            if (roomCode != null && !ConvoyServiceBus.getCurrentSosState().countdownActive
+                    && !ConvoyServiceBus.getCurrentSosState().sosSent) {
+                startSosCountdown(Constants.SOS_SOURCE_CRASH);
+            }
+        });
+        crashDetector.applyFalseAlarmCalibration(prefsManager.getFalseAlarmCount());
     }
 
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
-        if (intent != null) {
-            roomCode = intent.getStringExtra(EXTRA_ROOM_CODE);
-            uid = intent.getStringExtra(EXTRA_UID);
+        if (intent == null) {
+            stopSelf();
+            return START_NOT_STICKY;
         }
-        // Jika OS me-restart service tanpa data room/uid, hentikan agar tidak hidup kosong
-        if (roomCode == null || uid == null) {
+        String action = intent.getAction();
+        if (ACTION_STOP.equals(action)) {
+            cancelSosInternal();
+            ConvoyServiceBus.reset();
+            stopForeground(STOP_FOREGROUND_REMOVE);
+            stopSelf();
+            return START_NOT_STICKY;
+        }
+        if (ACTION_TRIGGER_SOS.equals(action)) {
+            String src = intent.getStringExtra(EXTRA_SOS_SOURCE);
+            startSosCountdown(src != null ? src : Constants.SOS_SOURCE_MANUAL);
+            return START_REDELIVER_INTENT;
+        }
+        if (ACTION_CANCEL_SOS.equals(action)) {
+            cancelSosInternal();
+            return START_REDELIVER_INTENT;
+        }
+        if (ACTION_REVOKE_SOS.equals(action)) {
+            revokeSosInternal();
+            return START_REDELIVER_INTENT;
+        }
+
+        String newRoom = intent.getStringExtra(EXTRA_ROOM_CODE);
+        String newUid = intent.getStringExtra(EXTRA_UID);
+        String newName = intent.getStringExtra(EXTRA_USER_NAME);
+        boolean newSim = intent.getBooleanExtra(EXTRA_SIMULATION, false);
+
+        if (newRoom == null || newUid == null) {
             stopSelf();
             return START_NOT_STICKY;
         }
 
-        Notification notification = new NotificationCompat.Builder(this, CHANNEL_ID)
-                .setContentTitle("KoncoDalan Aktif")
-                .setContentText("Berbagi lokasi konvoi di room " + (roomCode != null ? roomCode : ""))
+        boolean isNewSession = !newRoom.equals(roomCode);
+        this.roomCode = newRoom;
+        this.uid = newUid;
+        this.userName = (newName != null && !newName.isEmpty()) ? newName : "Pengendara";
+        this.isSimulation = newSim;
+
+        if (isNewSession) {
+            resetSessionMetrics();
+        }
+
+        startForeground(NOTIF_TRACKING_ID, buildTrackingNotification());
+        startLocationUpdates(MOVING_INTERVAL_MS);
+        crashDetector.applyFalseAlarmCalibration(prefsManager.getFalseAlarmCount());
+        crashDetector.start();
+        return START_REDELIVER_INTENT;
+    }
+
+    private void resetSessionMetrics() {
+        lastLat = Double.NaN;
+        lastLng = Double.NaN;
+        traveledDistanceMeters = 0.0;
+        maxSpeedKmh = 0f;
+        speedSumKmh = 0.0;
+        speedSampleCount = 0;
+        stationarySinceMs = 0L;
+        isInPowerSaveInterval = false;
+        myCurrentStatus = Constants.STATUS_OK;
+        ConvoyServiceBus.reset();
+    }
+
+    private Notification buildTrackingNotification() {
+        Intent openIntent = new Intent(this, MainActivity.class);
+        openIntent.setFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+        PendingIntent pi = PendingIntent.getActivity(
+                this, 0, openIntent, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+
+        String subtitle = isSimulation
+                ? "Mode Simulasi Offline (" + roomCode + ") • Deteksi benturan siap"
+                : "Konvoi " + roomCode + " aktif • GPS & Deteksi Benturan siaga";
+
+        return new NotificationCompat.Builder(this, CHANNEL_TRACKING_ID)
+                .setContentTitle(getString(R.string.app_name) + " Aktif")
+                .setContentText(subtitle)
                 .setSmallIcon(R.mipmap.ic_launcher)
+                .setContentIntent(pi)
                 .setOngoing(true)
                 .build();
-
-        startForeground(NOTIF_ID, notification);
-        startLocationUpdates();
-        return START_NOT_STICKY;
     }
 
     @SuppressLint("MissingPermission")
-    private void startLocationUpdates() {
-        // Hapus callback lama jika onStartCommand dipanggil ulang agar tidak double-update Firebase
+    private void startLocationUpdates(long intervalMs) {
         if (locationCallback != null) {
             fusedLocationClient.removeLocationUpdates(locationCallback);
         }
-        LocationRequest request = new LocationRequest.Builder(Priority.PRIORITY_HIGH_ACCURACY, 3500)
-                .setMinUpdateIntervalMillis(2000)
+        LocationRequest request = new LocationRequest.Builder(Priority.PRIORITY_HIGH_ACCURACY, intervalMs)
+                .setMinUpdateIntervalMillis(Math.min(2000L, intervalMs))
                 .build();
 
         locationCallback = new LocationCallback() {
@@ -84,34 +213,263 @@ public class ConvoyForegroundService extends Service {
             public void onLocationResult(@NonNull LocationResult locationResult) {
                 Location loc = locationResult.getLastLocation();
                 if (loc != null && roomCode != null && uid != null) {
-                    float speedKmh = loc.getSpeed() * 3.6f;
-                    float bearing = (loc.hasBearing() && loc.getSpeed() > 1.0f)
-                            ? loc.getBearing()
-                            : latestCompassAzimuth;
-                    roomManager.updateMemberLocation(
-                            roomCode, uid,
-                            loc.getLatitude(), loc.getLongitude(),
-                            speedKmh, bearing, null
-                    );
+                    handleLocationSample(loc);
                 }
             }
         };
 
-        fusedLocationClient.requestLocationUpdates(request, locationCallback, Looper.getMainLooper());
+        try {
+            fusedLocationClient.requestLocationUpdates(request, locationCallback, Looper.getMainLooper());
+        } catch (SecurityException ignored) {
+            // Izin dicabut saat berjalan
+        }
     }
 
-    private void createNotificationChannel() {
+    private void handleLocationSample(Location loc) {
+        long now = System.currentTimeMillis();
+        float speedKmh = Math.max(0f, loc.getSpeed() * 3.6f);
+        lastSpeedKmh = speedKmh;
+        crashDetector.updateCurrentSpeedAt(speedKmh, now);
+
+        // Akumulasi jarak tempuh GPS aktual dengan filter akurasi & lonjakan
+        if (!Double.isNaN(lastLat) && !Double.isNaN(lastLng)) {
+            float hop = RoomCodeUtil.validGpsHopMeters(
+                    lastLat, lastLng, loc.getLatitude(), loc.getLongitude(), loc.getAccuracy());
+            if (hop > 0f) {
+                traveledDistanceMeters += hop;
+            }
+        }
+        lastLat = loc.getLatitude();
+        lastLng = loc.getLongitude();
+
+        if (speedKmh > maxSpeedKmh) maxSpeedKmh = speedKmh;
+        if (speedKmh > 1.5f) {
+            speedSumKmh += speedKmh;
+            speedSampleCount++;
+        }
+
+        // Pemulihan otomatis status mandiri (STOPPED -> OK ketika kembali melaju)
+        if (!Constants.STATUS_SOS.equals(myCurrentStatus)) {
+            if (speedKmh > 5.0f) {
+                myCurrentStatus = Constants.STATUS_OK;
+                stationarySinceMs = 0L;
+            } else if (speedKmh < 1.0f) {
+                if (stationarySinceMs == 0L) {
+                    stationarySinceMs = now;
+                } else if (now - stationarySinceMs >= Constants.STOPPED_DURATION_MS) {
+                    myCurrentStatus = Constants.STATUS_STOPPED;
+                }
+            }
+        }
+
+        // Adaptive GPS polling untuk hemat baterai saat berhenti > 30 detik
+        boolean shouldPowerSave = speedKmh < 2.0f && stationarySinceMs > 0L
+                && (now - stationarySinceMs) >= STATIONARY_THRESHOLD_MS;
+        if (shouldPowerSave != isInPowerSaveInterval) {
+            isInPowerSaveInterval = shouldPowerSave;
+            startLocationUpdates(isInPowerSaveInterval ? STATIONARY_INTERVAL_MS : MOVING_INTERVAL_MS);
+        }
+
+        float avgSpeed = speedSampleCount > 0 ? (float) (speedSumKmh / speedSampleCount) : 0f;
+        ConvoyServiceBus.postTelemetry(new ConvoyServiceBus.TripTelemetry(
+                traveledDistanceMeters / 1000.0, maxSpeedKmh, avgSpeed, isInPowerSaveInterval));
+
+        if (!isSimulation) {
+            float bearing = (loc.hasBearing() && loc.getSpeed() > 1.0f)
+                    ? loc.getBearing()
+                    : latestCompassAzimuth;
+            roomManager.updateMemberLocation(
+                    roomCode, uid,
+                    lastLat, lastLng,
+                    speedKmh, bearing, myCurrentStatus
+            );
+        }
+    }
+
+    private void startSosCountdown(String source) {
+        if (sosTimer != null) return;
+        activeSosSource = source;
+        startAlarmFeedback();
+        showFullScreenSosNotification(source);
+
+        int totalSec = (int) (Constants.SOS_COUNTDOWN_MS / 1000L);
+        ConvoyServiceBus.postSosState(new ConvoyServiceBus.SosState(true, false, totalSec, source));
+
+        sosTimer = new CountDownTimer(Constants.SOS_COUNTDOWN_MS, 1000L) {
+            @Override
+            public void onTick(long millisUntilFinished) {
+                int sec = (int) Math.max(1L, (millisUntilFinished + 999L) / 1000L);
+                ConvoyServiceBus.postSosState(new ConvoyServiceBus.SosState(true, false, sec, activeSosSource));
+            }
+
+            @Override
+            public void onFinish() {
+                sosTimer = null;
+                stopAlarmFeedback();
+                dismissSosNotification();
+                dispatchSosNow();
+            }
+        }.start();
+    }
+
+    private void dispatchSosNow() {
+        myCurrentStatus = Constants.STATUS_SOS;
+        ConvoyServiceBus.postSosState(new ConvoyServiceBus.SosState(false, true, 0, activeSosSource));
+
+        if (!isSimulation && roomCode != null && uid != null) {
+            double lat = Double.isNaN(lastLat) ? prefsManager.getLastLat() : lastLat;
+            double lng = Double.isNaN(lastLng) ? prefsManager.getLastLng() : lastLng;
+            roomManager.updateMemberLocation(roomCode, uid, lat, lng, 0f, latestCompassAzimuth, Constants.STATUS_SOS);
+            String msg = Constants.SOS_SOURCE_CRASH.equals(activeSosSource)
+                    ? (userName + " terdeteksi mengalami benturan keras dan membutuhkan bantuan segera!")
+                    : (userName + " menekan tombol darurat SOS dan membutuhkan bantuan segera!");
+            roomManager.sendBroadcast(roomCode, "DARURAT SOS", msg);
+        }
+    }
+
+    private void cancelSosInternal() {
+        if (sosTimer != null) {
+            sosTimer.cancel();
+            sosTimer = null;
+        }
+        stopAlarmFeedback();
+        dismissSosNotification();
+        boolean alreadySent = Constants.STATUS_SOS.equals(myCurrentStatus);
+        ConvoyServiceBus.postSosState(new ConvoyServiceBus.SosState(false, alreadySent, 0, activeSosSource));
+    }
+
+    private void revokeSosInternal() {
+        cancelSosInternal();
+        myCurrentStatus = Constants.STATUS_OK;
+        ConvoyServiceBus.postSosState(new ConvoyServiceBus.SosState(false, false, 0, ""));
+        if (!isSimulation && roomCode != null && uid != null) {
+            double lat = Double.isNaN(lastLat) ? prefsManager.getLastLat() : lastLat;
+            double lng = Double.isNaN(lastLng) ? prefsManager.getLastLng() : lastLng;
+            roomManager.updateMemberLocation(roomCode, uid, lat, lng, lastSpeedKmh, latestCompassAzimuth, Constants.STATUS_OK);
+            roomManager.sendBroadcast(roomCode, userName, "Saya sudah aman, status darurat SOS dicabut.");
+        }
+    }
+
+    private void startAlarmFeedback() {
+        try {
+            activeVibrator = (Vibrator) getSystemService(VIBRATOR_SERVICE);
+            if (activeVibrator != null && activeVibrator.hasVibrator()) {
+                long[] pattern = {0, 450, 250};
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                    activeVibrator.vibrate(VibrationEffect.createWaveform(pattern, 0));
+                } else {
+                    activeVibrator.vibrate(pattern, 0);
+                }
+            }
+        } catch (Exception ignored) {}
+
+        try {
+            Uri alarmUri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM);
+            if (alarmUri == null) {
+                alarmUri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION);
+            }
+            if (alarmUri != null) {
+                activeAlarmRingtone = RingtoneManager.getRingtone(getApplicationContext(), alarmUri);
+                if (activeAlarmRingtone != null) {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                        activeAlarmRingtone.setLooping(true);
+                    }
+                    activeAlarmRingtone.setAudioAttributes(new AudioAttributes.Builder()
+                            .setUsage(AudioAttributes.USAGE_ALARM)
+                            .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                            .build());
+                    activeAlarmRingtone.play();
+                }
+            }
+        } catch (Exception ignored) {}
+    }
+
+    private void stopAlarmFeedback() {
+        try {
+            if (activeVibrator != null) {
+                activeVibrator.cancel();
+                activeVibrator = null;
+            }
+        } catch (Exception ignored) {}
+        try {
+            if (activeAlarmRingtone != null && activeAlarmRingtone.isPlaying()) {
+                activeAlarmRingtone.stop();
+            }
+            activeAlarmRingtone = null;
+        } catch (Exception ignored) {}
+    }
+
+    private void showFullScreenSosNotification(String source) {
+        Intent fullScreenIntent = new Intent(this, MainActivity.class);
+        fullScreenIntent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+        fullScreenIntent.putExtra(EXTRA_SOS_SOURCE, source);
+        PendingIntent fullScreenPi = PendingIntent.getActivity(
+                this, 202, fullScreenIntent,
+                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+
+        Intent cancelIntent = new Intent(this, ConvoyForegroundService.class);
+        cancelIntent.setAction(ACTION_CANCEL_SOS);
+        PendingIntent cancelPi = PendingIntent.getService(
+                this, 203, cancelIntent,
+                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+
+        String title = Constants.SOS_SOURCE_CRASH.equals(source)
+                ? "Benturan Terdeteksi! Kamu baik-baik saja?"
+                : "Peringatan Darurat SOS Aktif";
+
+        Notification notif = new NotificationCompat.Builder(this, CHANNEL_SOS_ID)
+                .setSmallIcon(R.drawable.ic_warning)
+                .setContentTitle(title)
+                .setContentText("SOS akan dikirim otomatis dalam 10 detik. Ketuk jika baik-baik saja.")
+                .setPriority(NotificationCompat.PRIORITY_MAX)
+                .setCategory(NotificationCompat.CATEGORY_ALARM)
+                .setFullScreenIntent(fullScreenPi, true)
+                .addAction(0, getString(R.string.btn_cancel_sos), cancelPi)
+                .setOngoing(true)
+                .build();
+
+        NotificationManager nm = getSystemService(NotificationManager.class);
+        if (nm != null) {
+            nm.notify(NOTIF_SOS_ID, notif);
+        }
+    }
+
+    private void dismissSosNotification() {
+        NotificationManager nm = getSystemService(NotificationManager.class);
+        if (nm != null) {
+            nm.cancel(NOTIF_SOS_ID);
+        }
+    }
+
+    private void createNotificationChannels() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            NotificationChannel channel = new NotificationChannel(
-                    CHANNEL_ID, "Pelacakan Konvoi", NotificationManager.IMPORTANCE_LOW);
             NotificationManager manager = getSystemService(NotificationManager.class);
-            if (manager != null) manager.createNotificationChannel(channel);
+            if (manager == null) return;
+
+            NotificationChannel trackingChannel = new NotificationChannel(
+                    CHANNEL_TRACKING_ID, "Pelacakan Konvoi", NotificationManager.IMPORTANCE_LOW);
+            manager.createNotificationChannel(trackingChannel);
+
+            NotificationChannel sosChannel = new NotificationChannel(
+                    CHANNEL_SOS_ID, "Peringatan Darurat SOS", NotificationManager.IMPORTANCE_HIGH);
+            sosChannel.enableVibration(true);
+            sosChannel.setLockscreenVisibility(Notification.VISIBILITY_PUBLIC);
+            manager.createNotificationChannel(sosChannel);
         }
     }
 
     @Override
     public void onDestroy() {
         super.onDestroy();
+        if (sosTimer != null) {
+            sosTimer.cancel();
+            sosTimer = null;
+        }
+        stopAlarmFeedback();
+        dismissSosNotification();
+        if (crashDetector != null) {
+            crashDetector.stop();
+        }
         if (fusedLocationClient != null && locationCallback != null) {
             fusedLocationClient.removeLocationUpdates(locationCallback);
         }

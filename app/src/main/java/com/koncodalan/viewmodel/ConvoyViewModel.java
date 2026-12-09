@@ -1,0 +1,402 @@
+package com.koncodalan.viewmodel;
+
+import android.location.Location;
+import androidx.lifecycle.LiveData;
+import androidx.lifecycle.MutableLiveData;
+import androidx.lifecycle.ViewModel;
+import com.koncodalan.data.local.TripHistoryEntity;
+import com.koncodalan.model.Hazard;
+import com.koncodalan.model.Member;
+import com.koncodalan.model.PlaceResult;
+import com.koncodalan.model.TransitPoint;
+import com.koncodalan.sensor.ConvoyMonitor;
+import com.koncodalan.sensor.ConvoyServiceBus;
+import com.koncodalan.util.Constants;
+import com.koncodalan.util.RoomCodeUtil;
+import java.util.ArrayList;
+import java.util.List;
+import org.osmdroid.util.GeoPoint;
+
+/**
+ * ViewModel utama: menampung seluruh state reaktif peta, pratinjau tempat/rute, navigasi solo,
+ * dan sesi konvoi/simulasi secara terpisah & terstruktur.
+ */
+public class ConvoyViewModel extends ViewModel {
+
+    public enum BottomUiMode {
+        REGULAR,
+        PLACE_PREVIEW,
+        ROUTE_PREVIEW,
+        SOLO_NAV,
+        CONVOY
+    }
+
+    public static class GapSummary {
+        public static final int SEVERITY_OK = 0;
+        public static final int SEVERITY_WARNING = 1;
+        public static final int SEVERITY_SOS = 2;
+
+        public final int severity;
+        public final String text;
+        public final boolean hostOfflineLong;
+
+        public GapSummary(int severity, String text, boolean hostOfflineLong) {
+            this.severity = severity;
+            this.text = text;
+            this.hostOfflineLong = hostOfflineLong;
+        }
+    }
+
+    private final MutableLiveData<BottomUiMode> uiMode = new MutableLiveData<>(BottomUiMode.REGULAR);
+    private final MutableLiveData<Boolean> connectionOnline = new MutableLiveData<>(true);
+    private final MutableLiveData<Boolean> searchLoading = new MutableLiveData<>(false);
+    private final MutableLiveData<Boolean> aiLoading = new MutableLiveData<>(false);
+    private final MutableLiveData<Boolean> gpsWeak = new MutableLiveData<>(false);
+    private final MutableLiveData<String> nextTurnInstruction = new MutableLiveData<>("");
+    private final MutableLiveData<Boolean> drivingModeActive = new MutableLiveData<>(false);
+    private final MutableLiveData<GapSummary> gapSummary = new MutableLiveData<>();
+
+    private final ConvoyMonitor convoyMonitor = new ConvoyMonitor();
+    private final List<Member> latestMembers = new ArrayList<>();
+    private final List<String> approvedTransitNames = new ArrayList<>();
+    private final List<GeoPoint> latestApprovedTransits = new ArrayList<>();
+    private final List<GeoPoint> lastDrawnRoutePoints = new ArrayList<>();
+    private final List<String> recentLogs = new ArrayList<>();
+    private final List<Hazard> latestHazards = new ArrayList<>();
+    private final List<PlaceResult> previewAlternatives = new ArrayList<>();
+    private PlaceResult previewPlace = null;
+
+    private String activeRoomCode = null;
+    private boolean simulationMode = false;
+    private boolean host = false;
+    private String roomHostUid = null;
+    private String sweeperUid = null;
+    private String currentRoomStatus = Constants.ROOM_WAITING;
+    private boolean manualDrivingOverride = false;
+    private boolean manualDrivingValue = false;
+
+    private double lastLat = Constants.DEFAULT_LAT;
+    private double lastLng = Constants.DEFAULT_LNG;
+    // Tujuan TIDAK di-hardcode — kosong sampai pengguna memilih sendiri
+    private double destLat = 0.0;
+    private double destLng = 0.0;
+    private String destName = null;
+    private float lastSpeedKmh = 0f;
+    private float lastAzimuthDeg = 0f;
+    private double lastRouteDistanceKm = 0.0;
+    private double lastRouteDurationMin = 0.0;
+    private long tripStartTimeMs = 0L;
+    private int sosIncidentCount = 0;
+    private int peakMemberCount = 1;
+    private TransitPoint latestPendingTransit = null;
+    private String lastNotifiedPendingTransitId = null;
+
+    public LiveData<BottomUiMode> getUiMode() { return uiMode; }
+    public LiveData<Boolean> getConnectionOnline() { return connectionOnline; }
+    public LiveData<Boolean> getSearchLoading() { return searchLoading; }
+    public LiveData<Boolean> getAiLoading() { return aiLoading; }
+    public LiveData<Boolean> getGpsWeak() { return gpsWeak; }
+    public LiveData<String> getNextTurnInstruction() { return nextTurnInstruction; }
+    public LiveData<Boolean> getDrivingModeActive() { return drivingModeActive; }
+    public LiveData<GapSummary> getGapSummary() { return gapSummary; }
+
+    public void setUiMode(BottomUiMode mode) { uiMode.setValue(mode); }
+    public BottomUiMode getCurrentUiMode() {
+        BottomUiMode m = uiMode.getValue();
+        return m != null ? m : BottomUiMode.REGULAR;
+    }
+
+    public void setConnectionOnline(boolean online) { connectionOnline.postValue(online); }
+    public void setSearchLoading(boolean loading) { searchLoading.postValue(loading); }
+    public void setAiLoading(boolean loading) { aiLoading.postValue(loading); }
+    public void setGpsWeak(boolean weak) { gpsWeak.postValue(weak); }
+    public void setNextTurnInstruction(String text) { nextTurnInstruction.postValue(text != null ? text : ""); }
+
+    public void showPlacePreview(List<PlaceResult> places) {
+        previewAlternatives.clear();
+        if (places != null && !places.isEmpty()) {
+            previewAlternatives.addAll(places);
+            previewPlace = places.get(0);
+            uiMode.setValue(BottomUiMode.PLACE_PREVIEW);
+        }
+    }
+
+    public void selectPreviewAlternative(int index) {
+        if (index >= 0 && index < previewAlternatives.size()) {
+            previewPlace = previewAlternatives.get(index);
+        }
+    }
+
+    public PlaceResult getPreviewPlace() { return previewPlace; }
+    public List<PlaceResult> getPreviewAlternatives() { return previewAlternatives; }
+
+    public void clearPlaceAndRoutePreview() {
+        previewPlace = null;
+        previewAlternatives.clear();
+        lastRouteDistanceKm = 0.0;
+        lastRouteDurationMin = 0.0;
+        lastDrawnRoutePoints.clear();
+        nextTurnInstruction.setValue("");
+        if (activeRoomCode == null) {
+            destName = null;
+            destLat = 0.0;
+            destLng = 0.0;
+            uiMode.setValue(BottomUiMode.REGULAR);
+        }
+    }
+
+    public void toggleManualDrivingMode() {
+        boolean current = Boolean.TRUE.equals(drivingModeActive.getValue());
+        manualDrivingOverride = true;
+        manualDrivingValue = !current;
+        drivingModeActive.setValue(manualDrivingValue);
+    }
+
+    public void updateSpeedForDrivingMode(float speedKmh, boolean autoEnabled) {
+        this.lastSpeedKmh = speedKmh;
+        if (activeRoomCode == null || !Constants.ROOM_ACTIVE.equals(currentRoomStatus)) return;
+        if (manualDrivingOverride) {
+            drivingModeActive.setValue(manualDrivingValue);
+            return;
+        }
+        if (autoEnabled) {
+            boolean shouldDrive = speedKmh >= Constants.DRIVING_MODE_SPEED_KMH;
+            Boolean current = drivingModeActive.getValue();
+            if (current == null || current != shouldDrive) {
+                drivingModeActive.setValue(shouldDrive);
+            }
+        }
+    }
+
+    public void startSession(String roomCode, boolean isHost, boolean isSimulation, float separationMeters) {
+        this.activeRoomCode = roomCode;
+        this.host = isHost;
+        this.simulationMode = isSimulation;
+        this.currentRoomStatus = isSimulation ? Constants.ROOM_ACTIVE : Constants.ROOM_WAITING;
+        this.tripStartTimeMs = System.currentTimeMillis();
+        this.approvedTransitNames.clear();
+        this.latestApprovedTransits.clear();
+        this.latestMembers.clear();
+        this.latestHazards.clear();
+        this.recentLogs.clear();
+        this.previewPlace = null;
+        this.previewAlternatives.clear();
+        this.sweeperUid = null;
+        this.roomHostUid = isSimulation ? "sim_host_self" : null;
+        this.sosIncidentCount = 0;
+        this.peakMemberCount = 1;
+        this.latestPendingTransit = null;
+        this.lastNotifiedPendingTransitId = null;
+        this.manualDrivingOverride = false;
+        this.manualDrivingValue = false;
+        this.drivingModeActive.setValue(false);
+        this.convoyMonitor.reset();
+        this.convoyMonitor.setSeparationThresholdMeters(separationMeters);
+        this.connectionOnline.setValue(true);
+        this.uiMode.setValue(BottomUiMode.CONVOY);
+    }
+
+    public void clearSession() {
+        this.activeRoomCode = null;
+        this.simulationMode = false;
+        this.host = false;
+        this.roomHostUid = null;
+        this.sweeperUid = null;
+        this.currentRoomStatus = Constants.ROOM_WAITING;
+        this.latestMembers.clear();
+        this.latestHazards.clear();
+        this.approvedTransitNames.clear();
+        this.latestApprovedTransits.clear();
+        this.recentLogs.clear();
+        this.latestPendingTransit = null;
+        this.lastNotifiedPendingTransitId = null;
+        this.sosIncidentCount = 0;
+        this.peakMemberCount = 1;
+        this.manualDrivingOverride = false;
+        this.drivingModeActive.setValue(false);
+        this.nextTurnInstruction.setValue("");
+        this.destName = null;
+        this.destLat = 0.0;
+        this.destLng = 0.0;
+        this.lastRouteDistanceKm = 0.0;
+        this.lastRouteDurationMin = 0.0;
+        this.lastDrawnRoutePoints.clear();
+        this.convoyMonitor.reset();
+        this.uiMode.setValue(BottomUiMode.REGULAR);
+    }
+
+    public GapSummary updateMembers(List<Member> members, String currentUid) {
+        latestMembers.clear();
+        if (members != null) {
+            latestMembers.addAll(members);
+            if (members.size() > peakMemberCount) {
+                peakMemberCount = members.size();
+            }
+        }
+        GapSummary summary = computeGapSummary(latestMembers, currentUid);
+        gapSummary.setValue(summary);
+        return summary;
+    }
+
+    private GapSummary computeGapSummary(List<Member> members, String currentUid) {
+        if (members == null || members.isEmpty()) {
+            return new GapSummary(GapSummary.SEVERITY_OK, "Menunggu pengendara bergabung…", false);
+        }
+        long now = System.currentTimeMillis();
+        Member hostMember = findHostMember(members, currentUid);
+        float maxSpanMeters = 0f;
+        int laggingCount = 0;
+        String laggingName = "";
+        int laggingDist = 0;
+        String sosName = null;
+        int offlineCount = 0;
+        float threshold = convoyMonitor.getSeparationThresholdMeters();
+
+        boolean hostOfflineLong = false;
+        if (hostMember != null && !host && !simulationMode) {
+            boolean hostOffline = !hostMember.isOnline()
+                    || (hostMember.getLastUpdated() > 0 && (now - hostMember.getLastUpdated()) > Constants.HOST_OFFLINE_TAKEOVER_MS);
+            if (hostOffline) {
+                hostOfflineLong = true;
+            }
+        }
+
+        for (Member m : members) {
+            if (Constants.STATUS_SOS.equals(m.getStatus())) {
+                sosName = m.getName();
+            }
+            if (ConvoyMonitor.isStaleMember(m, now)) {
+                offlineCount++;
+                continue;
+            }
+            if (hostMember != null && !m.getUid().equals(hostMember.getUid())) {
+                float[] d = new float[1];
+                Location.distanceBetween(hostMember.getLat(), hostMember.getLng(), m.getLat(), m.getLng(), d);
+                maxSpanMeters = Math.max(maxSpanMeters, d[0]);
+                if (d[0] > threshold) {
+                    laggingCount++;
+                    if (d[0] > laggingDist) {
+                        laggingDist = Math.round(d[0]);
+                        laggingName = m.getName() != null ? m.getName().split(" ")[0] : "Rider";
+                    }
+                }
+            }
+        }
+
+        if (sosName != null) {
+            return new GapSummary(GapSummary.SEVERITY_SOS,
+                    "DARURAT SOS: " + sosName + " butuh bantuan!  •  Lihat ▾", hostOfflineLong);
+        }
+        if (laggingCount > 0) {
+            return new GapSummary(GapSummary.SEVERITY_WARNING,
+                    "⚠ " + laggingCount + " terpisah (" + laggingName + " "
+                            + RoomCodeUtil.formatDistance(laggingDist) + ")  •  Lihat ▾", hostOfflineLong);
+        }
+        String offlineNote = offlineCount > 0 ? (" • " + offlineCount + " offline") : "";
+        return new GapSummary(GapSummary.SEVERITY_OK,
+                "Formasi rapi • " + members.size() + " rider • "
+                        + RoomCodeUtil.formatDistance(maxSpanMeters) + offlineNote + " ▾", hostOfflineLong);
+    }
+
+    public Member findHostMember(List<Member> members, String currentUid) {
+        if (members == null || members.isEmpty()) return null;
+        String anchorUid = roomHostUid != null ? roomHostUid
+                : (host && currentUid != null ? currentUid : members.get(0).getUid());
+        for (Member m : members) {
+            if (anchorUid.equals(m.getUid())) return m;
+        }
+        return members.get(0);
+    }
+
+    public String appendLog(String line) {
+        recentLogs.add(line);
+        if (recentLogs.size() > 2) {
+            recentLogs.remove(0);
+        }
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < recentLogs.size(); i++) {
+            if (i > 0) sb.append("\n");
+            sb.append(recentLogs.get(i));
+        }
+        return sb.toString();
+    }
+
+    public TripHistoryEntity buildTripHistoryEntity(String endedRoomCode) {
+        ConvoyServiceBus.TripTelemetry tel = ConvoyServiceBus.getCurrentTelemetry();
+        TripHistoryEntity entity = new TripHistoryEntity();
+        entity.roomCode = endedRoomCode;
+        entity.destinationName = destName != null ? destName : "Perjalanan Konvoi";
+        entity.timestamp = System.currentTimeMillis();
+        entity.totalDistanceKm = tel.traveledDistanceKm > 0.05 ? tel.traveledDistanceKm : 0.0;
+        entity.memberCount = Math.max(peakMemberCount, latestMembers.size());
+        long elapsedMin = tripStartTimeMs > 0
+                ? Math.max(1L, (System.currentTimeMillis() - tripStartTimeMs) / 60_000L)
+                : 1L;
+        entity.durationMinutes = elapsedMin;
+        entity.transitSummary = String.join(", ", approvedTransitNames);
+        entity.avgSpeedKmh = tel.avgSpeedKmh;
+        entity.maxSpeedKmh = tel.maxSpeedKmh;
+        entity.sosCount = sosIncidentCount;
+        return entity;
+    }
+
+    public long getElapsedTripMinutes() {
+        return tripStartTimeMs > 0 ? (System.currentTimeMillis() - tripStartTimeMs) / 60_000L : 0L;
+    }
+
+    public boolean hasDestination() {
+        return destName != null && !destName.trim().isEmpty();
+    }
+
+    // Getters & Setters
+    public ConvoyMonitor getConvoyMonitor() { return convoyMonitor; }
+    public List<Member> getLatestMembers() { return latestMembers; }
+    public List<String> getApprovedTransitNames() { return approvedTransitNames; }
+    public List<GeoPoint> getLatestApprovedTransits() { return latestApprovedTransits; }
+    public List<GeoPoint> getLastDrawnRoutePoints() { return lastDrawnRoutePoints; }
+    public List<Hazard> getLatestHazards() { return latestHazards; }
+
+    public String getActiveRoomCode() { return activeRoomCode; }
+    public boolean isSimulationMode() { return simulationMode; }
+    public boolean isHost() { return host; }
+    public void setHost(boolean host) { this.host = host; }
+    public String getRoomHostUid() { return roomHostUid; }
+    public void setRoomHostUid(String uid) { this.roomHostUid = uid; }
+    public String getSweeperUid() { return sweeperUid; }
+    public void setSweeperUid(String uid) { this.sweeperUid = uid; }
+    public String getCurrentRoomStatus() { return currentRoomStatus; }
+    public void setCurrentRoomStatus(String status) { this.currentRoomStatus = status; }
+
+    public double getLastLat() { return lastLat; }
+    public double getLastLng() { return lastLng; }
+    public void setLastLocation(double lat, double lng) { this.lastLat = lat; this.lastLng = lng; }
+    public double getDestLat() { return destLat; }
+    public double getDestLng() { return destLng; }
+    public String getDestName() { return destName; }
+    public void setDestination(String name, double lat, double lng) {
+        this.destName = name;
+        this.destLat = lat;
+        this.destLng = lng;
+    }
+
+    public float getLastSpeedKmh() { return lastSpeedKmh; }
+    public float getLastAzimuthDeg() { return lastAzimuthDeg; }
+    public void setLastAzimuthDeg(float azimuth) { this.lastAzimuthDeg = azimuth; }
+    public double getLastRouteDistanceKm() { return lastRouteDistanceKm; }
+    public double getLastRouteDurationMin() { return lastRouteDurationMin; }
+    public void setLastRouteMetrics(double distKm, double durMin, List<GeoPoint> points) {
+        this.lastRouteDistanceKm = distKm;
+        this.lastRouteDurationMin = durMin;
+        this.lastDrawnRoutePoints.clear();
+        if (points != null) this.lastDrawnRoutePoints.addAll(points);
+    }
+
+    public long getTripStartTimeMs() { return tripStartTimeMs; }
+    public void setTripStartTimeMs(long ms) { this.tripStartTimeMs = ms; }
+    public int getSosIncidentCount() { return sosIncidentCount; }
+    public void incrementSosIncidentCount() { this.sosIncidentCount++; }
+    public TransitPoint getLatestPendingTransit() { return latestPendingTransit; }
+    public void setLatestPendingTransit(TransitPoint tp) { this.latestPendingTransit = tp; }
+    public String getLastNotifiedPendingTransitId() { return lastNotifiedPendingTransitId; }
+    public void setLastNotifiedPendingTransitId(String id) { this.lastNotifiedPendingTransitId = id; }
+}

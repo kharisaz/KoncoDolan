@@ -1,12 +1,16 @@
 package com.koncodalan.model;
 
+import com.koncodalan.util.Constants;
+
 public class RoomMeta {
     private String roomCode;
     private String hostUid;
+    private String sweeperUid;
     private String destinationName;
     private double destLat;
     private double destLng;
-    private String status; // "ACTIVE" atau "FINISHED"
+    private String status; // "WAITING", "ACTIVE", atau "FINISHED"
+    private float separationThresholdMeters = Constants.DEFAULT_SEPARATION_METERS;
     private long createdAt;
 
     public RoomMeta() {}
@@ -20,6 +24,7 @@ public class RoomMeta {
         this.destLng = destLng;
         this.status = status;
         this.createdAt = createdAt;
+        this.separationThresholdMeters = Constants.DEFAULT_SEPARATION_METERS;
     }
 
     public String getRoomCode() { return roomCode; }
@@ -27,6 +32,9 @@ public class RoomMeta {
 
     public String getHostUid() { return hostUid; }
     public void setHostUid(String hostUid) { this.hostUid = hostUid; }
+
+    public String getSweeperUid() { return sweeperUid; }
+    public void setSweeperUid(String sweeperUid) { this.sweeperUid = sweeperUid; }
 
     public String getDestinationName() { return destinationName; }
     public void setDestinationName(String destinationName) { this.destinationName = destinationName; }
@@ -39,6 +47,13 @@ public class RoomMeta {
 
     public String getStatus() { return status; }
     public void setStatus(String status) { this.status = status; }
+
+    public float getSeparationThresholdMeters() {
+        return separationThresholdMeters > 0f ? separationThresholdMeters : Constants.DEFAULT_SEPARATION_METERS;
+    }
+    public void setSeparationThresholdMeters(float separationThresholdMeters) {
+        this.separationThresholdMeters = separationThresholdMeters;
+    }
 
     public long getCreatedAt() { return createdAt; }
     public void setCreatedAt(long createdAt) { this.createdAt = createdAt; }

@@ -2,25 +2,37 @@ package com.koncodalan.data.remote;
 
 import android.util.Pair;
 import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 import com.google.firebase.database.DataSnapshot;
 import com.google.firebase.database.DatabaseError;
 import com.google.firebase.database.DatabaseReference;
 import com.google.firebase.database.FirebaseDatabase;
+import com.google.firebase.database.MutableData;
+import com.google.firebase.database.Query;
+import com.google.firebase.database.ServerValue;
+import com.google.firebase.database.Transaction;
 import com.google.firebase.database.ValueEventListener;
 import com.koncodalan.model.Hazard;
 import com.koncodalan.model.Member;
 import com.koncodalan.model.RoomMeta;
 import com.koncodalan.model.TransitPoint;
+import com.koncodalan.util.Constants;
+import com.koncodalan.util.RoomCodeUtil;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Random;
+import java.util.Set;
 
 public class FirebaseRoomManager {
 
+    private static final int MAX_CREATE_RETRIES = 5;
+
+    private final FirebaseDatabase database;
     private final DatabaseReference roomsRef;
-    private final List<Pair<DatabaseReference, ValueEventListener>> activeListeners = new ArrayList<>();
+    private final List<Pair<Query, ValueEventListener>> activeListeners = new ArrayList<>();
+    private final Set<String> seenBroadcastIds = new HashSet<>();
 
     public interface RoomCallback {
         void onSuccess(String roomCode);
@@ -36,7 +48,7 @@ public class FirebaseRoomManager {
     }
 
     public interface BroadcastListener {
-        void onNewBroadcast(String senderName, String message);
+        void onNewBroadcast(String id, String senderName, String message);
     }
 
     public interface RoomStatusListener {
@@ -55,28 +67,75 @@ public class FirebaseRoomManager {
         void onSweeperChanged(String sweeperUid);
     }
 
+    public interface ConnectionListener {
+        void onConnectionChanged(boolean connected);
+    }
+
     public FirebaseRoomManager() {
-        this.roomsRef = FirebaseDatabase.getInstance().getReference("rooms");
+        this.database = FirebaseDatabase.getInstance();
+        this.roomsRef = database.getReference("rooms");
     }
 
     public String generateRoomCode() {
-        int num = 100 + new Random().nextInt(900);
-        return "KNC" + num;
+        return RoomCodeUtil.generateCode();
     }
 
+    /**
+     * Membuat room secara atomik (anti-collision): tidak akan menimpa room yang sudah ada.
+     */
     public void createRoom(RoomMeta meta, Member hostMember, RoomCallback callback) {
-        String code = meta.getRoomCode();
+        attemptCreateRoom(meta, hostMember, 0, callback);
+    }
+
+    private void attemptCreateRoom(RoomMeta meta, Member hostMember, int attempt, RoomCallback callback) {
+        if (attempt >= MAX_CREATE_RETRIES) {
+            callback.onError("Gagal membuat kode room unik. Coba lagi.");
+            return;
+        }
+        final String code = (attempt == 0 && RoomCodeUtil.isValid(meta.getRoomCode()))
+                ? RoomCodeUtil.normalize(meta.getRoomCode())
+                : RoomCodeUtil.generateCode();
+        meta.setRoomCode(code);
+
         DatabaseReference roomNode = roomsRef.child(code);
-        roomNode.child("meta").setValue(meta)
-                .addOnSuccessListener(unused -> roomNode.child("members")
+        roomNode.child("meta").runTransaction(new Transaction.Handler() {
+            @NonNull
+            @Override
+            public Transaction.Result doTransaction(@NonNull MutableData currentData) {
+                if (currentData.getValue() != null) {
+                    return Transaction.abort();
+                }
+                currentData.setValue(meta);
+                return Transaction.success(currentData);
+            }
+
+            @Override
+            public void onComplete(@Nullable DatabaseError error, boolean committed, @Nullable DataSnapshot snapshot) {
+                if (error != null) {
+                    callback.onError("Gagal membuat room: " + error.getMessage());
+                    return;
+                }
+                if (!committed) {
+                    // Bentrok kode -> coba kode acak baru
+                    attemptCreateRoom(meta, hostMember, attempt + 1, callback);
+                    return;
+                }
+                hostMember.setOnline(true);
+                roomNode.child("members")
                         .child(hostMember.getUid())
                         .setValue(hostMember)
                         .addOnSuccessListener(u -> callback.onSuccess(code))
-                        .addOnFailureListener(e -> callback.onError(e.getMessage())))
-                .addOnFailureListener(e -> callback.onError(e.getMessage()));
+                        .addOnFailureListener(e -> callback.onError(e.getMessage()));
+            }
+        });
     }
 
-    public void joinRoom(String roomCode, Member member, RoomCallback callback) {
+    public void joinRoom(String rawRoomCode, Member member, RoomCallback callback) {
+        String roomCode = RoomCodeUtil.normalize(rawRoomCode);
+        if (!RoomCodeUtil.isValid(roomCode)) {
+            callback.onError("Format kode room tidak valid (harus 6 karakter huruf/angka).");
+            return;
+        }
         DatabaseReference roomNode = roomsRef.child(roomCode);
         roomNode.child("meta").addListenerForSingleValueEvent(new ValueEventListener() {
             @Override
@@ -86,10 +145,11 @@ public class FirebaseRoomManager {
                     return;
                 }
                 String status = snapshot.child("status").getValue(String.class);
-                if ("FINISHED".equals(status)) {
+                if (Constants.ROOM_FINISHED.equals(status)) {
                     callback.onError("Konvoi di room " + roomCode + " sudah berakhir.");
                     return;
                 }
+                member.setOnline(true);
                 roomNode.child("members").child(member.getUid()).setValue(member)
                         .addOnSuccessListener(u -> callback.onSuccess(roomCode))
                         .addOnFailureListener(e -> callback.onError(e.getMessage()));
@@ -102,18 +162,52 @@ public class FirebaseRoomManager {
         });
     }
 
-    public void upsertMember(String roomCode, Member member) {
-        if (roomCode == null || member == null || member.getUid() == null) return;
-        roomsRef.child(roomCode).child("members").child(member.getUid()).setValue(member);
+    /**
+     * Mengaktifkan presence system (.info/connected + onDisconnect):
+     * Jika HP mati / sinyal putus mendadak, status online otomatis false (Last Known Location),
+     * dan indikator Offline/Online di UI diperbarui real-time.
+     */
+    public void monitorConnectionAndPresence(String roomCode, String uid, ConnectionListener listener) {
+        if (roomCode == null || uid == null) return;
+        DatabaseReference connectedRef = database.getReference(".info/connected");
+        DatabaseReference myMemberRef = roomsRef.child(roomCode).child("members").child(uid);
+
+        ValueEventListener vel = new ValueEventListener() {
+            @Override
+            public void onDataChange(@NonNull DataSnapshot snapshot) {
+                Boolean connected = snapshot.getValue(Boolean.class);
+                boolean isConnected = Boolean.TRUE.equals(connected);
+                if (isConnected) {
+                    Map<String, Object> disconnectUpdate = new HashMap<>();
+                    disconnectUpdate.put("online", false);
+                    disconnectUpdate.put("lastUpdated", ServerValue.TIMESTAMP);
+                    myMemberRef.onDisconnect().updateChildren(disconnectUpdate);
+
+                    Map<String, Object> onlineUpdate = new HashMap<>();
+                    onlineUpdate.put("online", true);
+                    onlineUpdate.put("lastUpdated", System.currentTimeMillis());
+                    myMemberRef.updateChildren(onlineUpdate);
+                }
+                if (listener != null) {
+                    listener.onConnectionChanged(isConnected);
+                }
+            }
+
+            @Override
+            public void onCancelled(@NonNull DatabaseError error) {}
+        };
+        registerListener(connectedRef, vel);
     }
 
     public void updateMemberLocation(String roomCode, String uid, double lat, double lng,
-                                     float speed, float bearing, String status) {
+                                     float speed, float bearing, @Nullable String status) {
+        if (roomCode == null || uid == null) return;
         Map<String, Object> updates = new HashMap<>();
         updates.put("lat", lat);
         updates.put("lng", lng);
         updates.put("speed", speed);
         updates.put("bearing", bearing);
+        updates.put("online", true);
         if (status != null) {
             updates.put("status", status);
         }
@@ -122,32 +216,33 @@ public class FirebaseRoomManager {
         roomsRef.child(roomCode).child("members").child(uid).updateChildren(updates);
     }
 
-    private void registerListener(DatabaseReference ref, ValueEventListener vel) {
-        ref.addValueEventListener(vel);
-        activeListeners.add(new Pair<>(ref, vel));
+    private void registerListener(Query query, ValueEventListener vel) {
+        query.addValueEventListener(vel);
+        activeListeners.add(new Pair<>(query, vel));
     }
 
     public void detachAllListeners() {
-        for (Pair<DatabaseReference, ValueEventListener> pair : activeListeners) {
+        for (Pair<Query, ValueEventListener> pair : activeListeners) {
             pair.first.removeEventListener(pair.second);
         }
         activeListeners.clear();
+        seenBroadcastIds.clear();
     }
 
-    public void fetchRoomMeta(String roomCode, RoomMetaListener listener) {
-        roomsRef.child(roomCode).child("meta")
-                .addListenerForSingleValueEvent(new ValueEventListener() {
-                    @Override
-                    public void onDataChange(@NonNull DataSnapshot snapshot) {
-                        RoomMeta meta = snapshot.getValue(RoomMeta.class);
-                        if (meta != null) {
-                            listener.onMetaLoaded(meta);
-                        }
-                    }
+    public void listenRoomMeta(String roomCode, RoomMetaListener listener) {
+        ValueEventListener vel = new ValueEventListener() {
+            @Override
+            public void onDataChange(@NonNull DataSnapshot snapshot) {
+                RoomMeta meta = snapshot.getValue(RoomMeta.class);
+                if (meta != null) {
+                    listener.onMetaLoaded(meta);
+                }
+            }
 
-                    @Override
-                    public void onCancelled(@NonNull DatabaseError error) {}
-                });
+            @Override
+            public void onCancelled(@NonNull DatabaseError error) {}
+        };
+        registerListener(roomsRef.child(roomCode).child("meta"), vel);
     }
 
     public ValueEventListener listenMembers(String roomCode, MembersListener listener) {
@@ -157,7 +252,7 @@ public class FirebaseRoomManager {
                 List<Member> list = new ArrayList<>();
                 for (DataSnapshot child : snapshot.getChildren()) {
                     Member m = child.getValue(Member.class);
-                    if (m != null) list.add(m);
+                    if (m != null && m.getUid() != null) list.add(m);
                 }
                 listener.onMembersUpdated(list);
             }
@@ -176,6 +271,7 @@ public class FirebaseRoomManager {
     }
 
     public void updateTransitStatus(String roomCode, String transitId, String status) {
+        if (roomCode == null || transitId == null) return;
         roomsRef.child(roomCode).child("transits").child(transitId).child("status").setValue(status);
     }
 
@@ -198,13 +294,46 @@ public class FirebaseRoomManager {
         return vel;
     }
 
+    /**
+     * Antrean broadcast append-only (push) agar pesan bersamaan dari Host/AI/SOS tidak saling menimpa.
+     */
     public void sendBroadcast(String roomCode, String senderName, String message) {
+        if (roomCode == null || message == null || message.trim().isEmpty()) return;
         Map<String, Object> data = new HashMap<>();
-        data.put("sender", senderName);
-        data.put("message", message);
+        data.put("sender", senderName != null ? senderName : "KoncoDalan");
+        data.put("message", message.trim());
         data.put("timestamp", System.currentTimeMillis());
-        roomsRef.child(roomCode).child("latest_broadcast").setValue(data);
-        roomsRef.child(roomCode).child("logs").push().setValue(data);
+        roomsRef.child(roomCode).child("broadcasts").push().setValue(data);
+    }
+
+    public ValueEventListener listenBroadcasts(String roomCode, BroadcastListener listener) {
+        final long attachedAtMs = System.currentTimeMillis() - 2000L;
+        Query query = roomsRef.child(roomCode).child("broadcasts").limitToLast(5);
+        ValueEventListener vel = new ValueEventListener() {
+            @Override
+            public void onDataChange(@NonNull DataSnapshot snapshot) {
+                for (DataSnapshot child : snapshot.getChildren()) {
+                    String id = child.getKey();
+                    if (id == null || seenBroadcastIds.contains(id)) continue;
+                    Long ts = child.child("timestamp").getValue(Long.class);
+                    if (ts != null && ts < attachedAtMs) {
+                        seenBroadcastIds.add(id);
+                        continue;
+                    }
+                    String sender = child.child("sender").getValue(String.class);
+                    String msg = child.child("message").getValue(String.class);
+                    if (sender != null && msg != null) {
+                        seenBroadcastIds.add(id);
+                        listener.onNewBroadcast(id, sender, msg);
+                    }
+                }
+            }
+
+            @Override
+            public void onCancelled(@NonNull DatabaseError error) {}
+        };
+        registerListener(query, vel);
+        return vel;
     }
 
     public void reportHazard(String roomCode, Hazard hazard) {
@@ -232,28 +361,6 @@ public class FirebaseRoomManager {
         return vel;
     }
 
-    public ValueEventListener listenBroadcast(String roomCode, BroadcastListener listener) {
-        final long attachedAtMs = System.currentTimeMillis() - 2000L;
-        ValueEventListener vel = new ValueEventListener() {
-            @Override
-            public void onDataChange(@NonNull DataSnapshot snapshot) {
-                String sender = snapshot.child("sender").getValue(String.class);
-                String msg = snapshot.child("message").getValue(String.class);
-                Long ts = snapshot.child("timestamp").getValue(Long.class);
-                // Abaikan pesan broadcast lama yang dikirim sebelum user masuk room
-                if (ts != null && ts < attachedAtMs) return;
-                if (sender != null && msg != null) {
-                    listener.onNewBroadcast(sender, msg);
-                }
-            }
-
-            @Override
-            public void onCancelled(@NonNull DatabaseError error) {}
-        };
-        registerListener(roomsRef.child(roomCode).child("latest_broadcast"), vel);
-        return vel;
-    }
-
     public void updateRoomStatus(String roomCode, String status) {
         roomsRef.child(roomCode).child("meta").child("status").setValue(status);
     }
@@ -262,42 +369,37 @@ public class FirebaseRoomManager {
         roomsRef.child(roomCode).child("meta").child("sweeperUid").setValue(sweeperUid);
     }
 
-    public ValueEventListener listenSweeper(String roomCode, SweeperListener listener) {
-        ValueEventListener vel = new ValueEventListener() {
-            @Override
-            public void onDataChange(@NonNull DataSnapshot snapshot) {
-                listener.onSweeperChanged(snapshot.getValue(String.class));
-            }
-
-            @Override
-            public void onCancelled(@NonNull DatabaseError error) {}
-        };
-        registerListener(roomsRef.child(roomCode).child("meta").child("sweeperUid"), vel);
-        return vel;
+    public void updateSeparationThreshold(String roomCode, float meters) {
+        roomsRef.child(roomCode).child("meta").child("separationThresholdMeters").setValue(meters);
     }
 
-    public ValueEventListener listenRoomStatus(String roomCode, RoomStatusListener listener) {
-        ValueEventListener vel = new ValueEventListener() {
-            @Override
-            public void onDataChange(@NonNull DataSnapshot snapshot) {
-                String status = snapshot.getValue(String.class);
-                if (status != null) {
-                    listener.onStatusChanged(status);
-                }
-            }
-
-            @Override
-            public void onCancelled(@NonNull DatabaseError error) {}
-        };
-        registerListener(roomsRef.child(roomCode).child("meta").child("status"), vel);
-        return vel;
+    /**
+     * Ambil alih peran Host jika Host asli terputus > 2 menit.
+     */
+    public void claimHostRole(String roomCode, String newHostUid) {
+        if (roomCode == null || newHostUid == null) return;
+        roomsRef.child(roomCode).child("meta").child("hostUid").setValue(newHostUid);
     }
 
     public void clearTransits(String roomCode) {
         roomsRef.child(roomCode).child("transits").removeValue();
     }
 
+    /**
+     * Hapus node sementara (transit, hazard, broadcast) saat Host mengakhiri konvoi demi privasi & kebersihan DB.
+     */
+    public void cleanupFinishedRoomData(String roomCode) {
+        if (roomCode == null) return;
+        DatabaseReference roomNode = roomsRef.child(roomCode);
+        roomNode.child("transits").removeValue();
+        roomNode.child("hazards").removeValue();
+        roomNode.child("broadcasts").removeValue();
+    }
+
     public void leaveRoom(String roomCode, String uid) {
-        roomsRef.child(roomCode).child("members").child(uid).removeValue();
+        if (roomCode == null || uid == null) return;
+        DatabaseReference myRef = roomsRef.child(roomCode).child("members").child(uid);
+        myRef.onDisconnect().cancel();
+        myRef.removeValue();
     }
 }

@@ -17,17 +17,19 @@
         android:padding="24dp">
 
         <ImageView
-            android:layout_width="40dp"
-            android:layout_height="40dp"
-            android:contentDescription="Darurat"
+            android:layout_width="44dp"
+            android:layout_height="44dp"
+            android:contentDescription="@string/cd_warning"
             android:src="@drawable/ic_warning"
             app:tint="@color/status_sos" />
 
         <TextView
+            android:id="@+id/tvSosTitle"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginTop="8dp"
-            android:text="PERINGATAN DARURAT"
+            android:text="@string/sos_title_crash"
+            android:textAlignment="center"
             android:textColor="@color/status_sos"
             android:textSize="20sp"
             android:textStyle="bold" />
@@ -39,7 +41,7 @@
             android:layout_marginTop="8dp"
             android:text="10"
             android:textColor="@color/status_sos"
-            android:textSize="56sp"
+            android:textSize="60sp"
             android:textStyle="bold" />
 
         <TextView
@@ -47,7 +49,7 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginTop="4dp"
-            android:text="Mengirim SOS ke rombongan dalam 10 detik..."
+            android:text="@string/sos_countdown_default"
             android:textAlignment="center"
             android:textColor="@color/text_secondary"
             android:textSize="14sp" />
@@ -55,13 +57,61 @@
         <com.google.android.material.button.MaterialButton
             android:id="@+id/btnCancelSos"
             android:layout_width="match_parent"
-            android:layout_height="58dp"
+            android:layout_height="64dp"
             android:layout_marginTop="20dp"
+            android:insetTop="0dp"
+            android:insetBottom="0dp"
             android:text="@string/btn_cancel_sos"
             android:textAllCaps="false"
-            android:textSize="15sp"
+            android:textColor="@color/white"
+            android:textSize="16sp"
             android:textStyle="bold"
             app:backgroundTint="@color/status_ok"
             app:cornerRadius="16dp" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
+            android:orientation="horizontal">
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnEmergencyCall112"
+                style="@style/Widget.Material3.Button.OutlinedButton"
+                android:layout_width="0dp"
+                android:layout_height="48dp"
+                android:layout_marginEnd="6dp"
+                android:layout_weight="1"
+                android:ellipsize="end"
+                android:maxLines="1"
+                android:minWidth="0dp"
+                android:paddingHorizontal="8dp"
+                android:text="@string/btn_call_112"
+                android:textAllCaps="false"
+                android:textColor="@color/status_sos"
+                app:autoSizeMaxTextSize="13sp"
+                app:autoSizeMinTextSize="10sp"
+                app:autoSizeTextType="uniform"
+                app:cornerRadius="12dp"
+                app:strokeColor="@color/status_sos" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnNotifyEmergencyContact"
+                style="@style/Widget.Material3.Button.TonalButton"
+                android:layout_width="0dp"
+                android:layout_height="48dp"
+                android:layout_weight="1.35"
+                android:ellipsize="end"
+                android:maxLines="1"
+                android:minWidth="0dp"
+                android:paddingHorizontal="8dp"
+                android:text="@string/btn_notify_contact"
+                android:textAllCaps="false"
+                android:textSize="12sp"
+                app:autoSizeMaxTextSize="12sp"
+                app:autoSizeMinTextSize="10sp"
+                app:autoSizeTextType="uniform"
+                app:cornerRadius="12dp" />
+        </LinearLayout>
     </LinearLayout>
 </com.google.android.material.card.MaterialCardView>

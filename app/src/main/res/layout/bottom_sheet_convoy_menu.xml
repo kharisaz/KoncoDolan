@@ -1,0 +1,138 @@
+<?xml version="1.0" encoding="utf-8"?>
+<androidx.core.widget.NestedScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:background="@color/surface_card"
+    android:fillViewport="true">
+
+<LinearLayout
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical"
+    android:paddingHorizontal="20dp"
+    android:paddingTop="12dp"
+    android:paddingBottom="28dp">
+
+    <View
+        android:layout_width="40dp"
+        android:layout_height="4dp"
+        android:layout_gravity="center_horizontal"
+        android:layout_marginBottom="12dp"
+        android:background="@drawable/bg_drag_handle" />
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:orientation="vertical">
+
+            <TextView
+                android:id="@+id/tvConvoyMenuTitle"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Menu Konvoi"
+                android:textColor="@color/text_primary"
+                android:textSize="19sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/tvConvoyMenuSubtitle"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="2dp"
+                android:text="Kode Room • 1 rider"
+                android:textColor="@color/text_secondary"
+                android:textSize="13sp" />
+        </LinearLayout>
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnCloseConvoyMenu"
+            style="@style/Widget.Material3.Button.IconButton"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:contentDescription="@string/action_close"
+            app:icon="@drawable/ic_close"
+            app:iconTint="@color/text_secondary" />
+    </LinearLayout>
+
+    <com.google.android.material.button.MaterialButton
+        android:id="@+id/btnMenuFocusMode"
+        style="@style/Widget.Material3.Button.OutlinedButton"
+        android:layout_width="match_parent"
+        android:layout_height="52dp"
+        android:layout_marginTop="14dp"
+        android:gravity="start|center_vertical"
+        android:text="Mode Fokus Berkendara (Peta Lega)"
+        android:textAllCaps="false"
+        android:textColor="@color/text_primary"
+        app:cornerRadius="12dp"
+        app:icon="@drawable/ic_navigation"
+        app:iconTint="@color/primary"
+        app:strokeColor="@color/stroke_subtle" />
+
+    <com.google.android.material.button.MaterialButton
+        android:id="@+id/btnMenuRoster"
+        style="@style/Widget.Material3.Button.OutlinedButton"
+        android:layout_width="match_parent"
+        android:layout_height="52dp"
+        android:layout_marginTop="8dp"
+        android:gravity="start|center_vertical"
+        android:text="Daftar Rombongan"
+        android:textAllCaps="false"
+        android:textColor="@color/text_primary"
+        app:cornerRadius="12dp"
+        app:icon="@drawable/ic_group"
+        app:iconTint="@color/primary"
+        app:strokeColor="@color/stroke_subtle" />
+
+    <com.google.android.material.button.MaterialButton
+        android:id="@+id/btnMenuShareRoom"
+        style="@style/Widget.Material3.Button.OutlinedButton"
+        android:layout_width="match_parent"
+        android:layout_height="52dp"
+        android:layout_marginTop="8dp"
+        android:gravity="start|center_vertical"
+        android:text="Bagikan Undangan Room"
+        android:textAllCaps="false"
+        android:textColor="@color/text_primary"
+        app:cornerRadius="12dp"
+        app:icon="@drawable/ic_share"
+        app:iconTint="@color/primary"
+        app:strokeColor="@color/stroke_subtle" />
+
+    <com.google.android.material.button.MaterialButton
+        android:id="@+id/btnMenuResumeDest"
+        style="@style/Widget.Material3.Button.TonalButton"
+        android:layout_width="match_parent"
+        android:layout_height="52dp"
+        android:layout_marginTop="8dp"
+        android:gravity="start|center_vertical"
+        android:text="Selesai Singgah → Lanjut Tujuan Utama"
+        android:textAllCaps="false"
+        android:textColor="@color/on_accent_container"
+        android:visibility="gone"
+        app:backgroundTint="@color/accent_container"
+        app:cornerRadius="12dp"
+        app:icon="@drawable/ic_directions"
+        app:iconTint="@color/accent" />
+
+    <com.google.android.material.button.MaterialButton
+        android:id="@+id/btnMenuEndOrLeave"
+        android:layout_width="match_parent"
+        android:layout_height="54dp"
+        android:layout_marginTop="14dp"
+        android:text="Akhiri Konvoi untuk Semua"
+        android:textAllCaps="false"
+        android:textColor="@color/white"
+        android:textStyle="bold"
+        app:backgroundTint="@color/status_sos"
+        app:cornerRadius="12dp" />
+</LinearLayout>
+</androidx.core.widget.NestedScrollView>

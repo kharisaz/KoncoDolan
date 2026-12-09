@@ -1,14 +1,27 @@
 <resources xmlns:tools="http://schemas.android.com/tools">
     <style name="Base.Theme.KoncoDalan" parent="Theme.Material3.DayNight.NoActionBar">
+        <item name="android:fontFamily">@font/plus_jakarta_sans</item>
+        <item name="fontFamily">@font/plus_jakarta_sans</item>
+
         <item name="colorPrimary">@color/primary</item>
-        <item name="colorOnPrimary">@color/black</item>
+        <item name="colorOnPrimary">@color/on_primary_btn</item>
         <item name="colorPrimaryContainer">@color/primary_container</item>
         <item name="colorOnPrimaryContainer">@color/on_primary_container</item>
         <item name="colorSecondary">@color/accent</item>
+        <item name="colorSecondaryContainer">@color/accent_container</item>
+        <item name="colorOnSecondaryContainer">@color/on_accent_container</item>
         <item name="colorSurface">@color/surface_card</item>
         <item name="colorOnSurface">@color/text_primary</item>
+        <item name="colorOutline">@color/stroke_subtle</item>
         <item name="android:colorBackground">@color/surface_bg</item>
         <item name="android:statusBarColor">@android:color/transparent</item>
         <item name="android:windowLightStatusBar" tools:targetApi="m">false</item>
+
+        <item name="shapeAppearanceCornerSmall">@style/ShapeAppearance.KoncoDalan.Small</item>
+        <item name="shapeAppearanceCornerMedium">@style/ShapeAppearance.KoncoDalan.Medium</item>
+        <item name="shapeAppearanceCornerLarge">@style/ShapeAppearance.KoncoDalan.Large</item>
+        <item name="shapeAppearanceCornerExtraLarge">@style/ShapeAppearance.KoncoDalan.ExtraLarge</item>
+        <item name="bottomSheetDialogTheme">@style/ThemeOverlay.KoncoDalan.BottomSheet</item>
+        <item name="materialAlertDialogTheme">@style/ThemeOverlay.KoncoDalan.Dialog</item>
     </style>
 </resources>

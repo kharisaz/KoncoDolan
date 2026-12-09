@@ -9,8 +9,14 @@ import java.util.List;
 public interface TripHistoryDao {
 
     @Insert
-    void insert(TripHistoryEntity trip);
+    long insert(TripHistoryEntity trip);
+
+    @Query("UPDATE trip_history SET aiDebriefJson = :json WHERE id = :id")
+    void updateAiDebrief(int id, String json);
 
     @Query("SELECT * FROM trip_history ORDER BY timestamp DESC")
     List<TripHistoryEntity> getAllTrips();
+
+    @Query("DELETE FROM trip_history")
+    void deleteAll();
 }

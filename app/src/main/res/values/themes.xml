@@ -1,16 +1,79 @@
 <resources xmlns:tools="http://schemas.android.com/tools">
     <style name="Base.Theme.KoncoDalan" parent="Theme.Material3.DayNight.NoActionBar">
+        <!-- Tipografi Global Plus Jakarta Sans -->
+        <item name="android:fontFamily">@font/plus_jakarta_sans</item>
+        <item name="fontFamily">@font/plus_jakarta_sans</item>
+
+        <!-- Palet Obsidian + Royal Indigo + Warm Brass -->
         <item name="colorPrimary">@color/primary</item>
-        <item name="colorOnPrimary">@color/white</item>
+        <item name="colorOnPrimary">@color/on_primary_btn</item>
         <item name="colorPrimaryContainer">@color/primary_container</item>
         <item name="colorOnPrimaryContainer">@color/on_primary_container</item>
         <item name="colorSecondary">@color/accent</item>
+        <item name="colorSecondaryContainer">@color/accent_container</item>
+        <item name="colorOnSecondaryContainer">@color/on_accent_container</item>
         <item name="colorSurface">@color/surface_card</item>
         <item name="colorOnSurface">@color/text_primary</item>
+        <item name="colorOutline">@color/stroke_subtle</item>
         <item name="android:colorBackground">@color/surface_bg</item>
         <item name="android:statusBarColor">@android:color/transparent</item>
         <item name="android:windowLightStatusBar" tools:targetApi="m">true</item>
+
+        <!-- Sistem Radius Berjenjang Formal (8 / 12 / 16 / 24dp) -->
+        <item name="shapeAppearanceCornerSmall">@style/ShapeAppearance.KoncoDalan.Small</item>
+        <item name="shapeAppearanceCornerMedium">@style/ShapeAppearance.KoncoDalan.Medium</item>
+        <item name="shapeAppearanceCornerLarge">@style/ShapeAppearance.KoncoDalan.Large</item>
+        <item name="shapeAppearanceCornerExtraLarge">@style/ShapeAppearance.KoncoDalan.ExtraLarge</item>
+
+        <!-- Gaya BottomSheet & Dialog Material 3 Formal -->
+        <item name="bottomSheetDialogTheme">@style/ThemeOverlay.KoncoDalan.BottomSheet</item>
+        <item name="materialAlertDialogTheme">@style/ThemeOverlay.KoncoDalan.Dialog</item>
+    </style>
+
+    <style name="ThemeOverlay.KoncoDalan.Dialog" parent="ThemeOverlay.Material3.MaterialAlertDialog">
+        <item name="shapeAppearanceOverlay">@style/ShapeAppearance.KoncoDalan.Dialog</item>
+        <item name="android:background">@color/surface_card</item>
+        <item name="colorSurface">@color/surface_card</item>
+        <item name="colorPrimary">@color/primary</item>
+    </style>
+
+    <style name="ShapeAppearance.KoncoDalan.Dialog" parent="ShapeAppearance.Material3.MediumComponent">
+        <item name="cornerFamily">rounded</item>
+        <item name="cornerSize">20dp</item>
     </style>
 
     <style name="Theme.KoncoDalan" parent="Base.Theme.KoncoDalan" />
+
+    <style name="ShapeAppearance.KoncoDalan.Small" parent="ShapeAppearance.Material3.Corner.Small">
+        <item name="cornerSize">8dp</item>
+    </style>
+
+    <style name="ShapeAppearance.KoncoDalan.Medium" parent="ShapeAppearance.Material3.Corner.Medium">
+        <item name="cornerSize">12dp</item>
+    </style>
+
+    <style name="ShapeAppearance.KoncoDalan.Large" parent="ShapeAppearance.Material3.Corner.Large">
+        <item name="cornerSize">16dp</item>
+    </style>
+
+    <style name="ShapeAppearance.KoncoDalan.ExtraLarge" parent="ShapeAppearance.Material3.Corner.ExtraLarge">
+        <item name="cornerSize">24dp</item>
+    </style>
+
+    <style name="ShapeAppearance.KoncoDalan.BottomSheet" parent="ShapeAppearance.Material3.LargeComponent">
+        <item name="cornerFamily">rounded</item>
+        <item name="cornerSizeTopLeft">24dp</item>
+        <item name="cornerSizeTopRight">24dp</item>
+        <item name="cornerSizeBottomLeft">0dp</item>
+        <item name="cornerSizeBottomRight">0dp</item>
+    </style>
+
+    <style name="Widget.KoncoDalan.BottomSheet" parent="Widget.Material3.BottomSheet.Modal">
+        <item name="shapeAppearanceOverlay">@style/ShapeAppearance.KoncoDalan.BottomSheet</item>
+        <item name="backgroundTint">@color/surface_card</item>
+    </style>
+
+    <style name="ThemeOverlay.KoncoDalan.BottomSheet" parent="ThemeOverlay.Material3.BottomSheetDialog">
+        <item name="bottomSheetStyle">@style/Widget.KoncoDalan.BottomSheet</item>
+    </style>
 </resources>

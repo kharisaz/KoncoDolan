@@ -1,7 +1,116 @@
 <resources>
     <string name="app_name">KoncoDalan</string>
+
+    <!-- Aksi Utama & Navigasi -->
     <string name="btn_convoy_mode">Buat Konvoi</string>
-    <string name="btn_ptt_hold">Tahan bicara</string>
+    <string name="btn_join_convoy">Gabung</string>
+    <string name="btn_history">Riwayat</string>
+    <string name="btn_ptt_hold">Tahan Bicara</string>
+    <string name="btn_ptt_listening">Mendengarkan… (Lepas)</string>
     <string name="btn_request_rest">Singgah</string>
-    <string name="btn_cancel_sos">Saya baik-baik saja</string>
+    <string name="btn_report_hazard">Lapor Jalan</string>
+    <string name="btn_cancel_sos">Saya Baik-Baik Saja</string>
+    <string name="btn_sos">SOS</string>
+    <string name="btn_sos_safe">Aman</string>
+    <string name="btn_search">Cari</string>
+    <string name="btn_account">Akun</string>
+    <string name="btn_share">Bagikan</string>
+    <string name="btn_leave">Keluar</string>
+    <string name="btn_start_convoy">Mulai Jalan</string>
+    <string name="btn_end_convoy">Akhiri Konvoi</string>
+    <string name="btn_resume_dest">Lanjut Tujuan</string>
+    <string name="btn_driving_mode">Berkendara</string>
+    <string name="btn_driving_mode_exit">Menu Penuh</string>
+    <string name="action_close">Tutup</string>
+    <string name="action_cancel">Batal</string>
+    <string name="action_back">Kembali</string>
+    <string name="action_continue">Lanjutkan</string>
+    <string name="action_later">Nanti</string>
+
+    <!-- Pencarian & Quick POI -->
+    <string name="hint_search_destination">Cari tujuan perjalanan…</string>
+    <string name="poi_spbu">SPBU</string>
+    <string name="poi_masjid">Masjid</string>
+    <string name="poi_rest_area">Restoran</string>
+    <string name="poi_bengkel">Bengkel</string>
+
+    <!-- Tema & Kontrol Peta -->
+    <string name="theme_auto">Auto</string>
+    <string name="theme_night">Malam</string>
+    <string name="theme_day">Siang</string>
+    <string name="btn_my_location">Lokasi</string>
+    <string name="tooltip_map_theme">Ganti tema peta: Auto, Malam, atau Siang</string>
+    <string name="tooltip_my_location">Fokus peta ke lokasi saya</string>
+    <string name="tooltip_account">Akun, Kontak Darurat &amp; Mode Simulasi</string>
+
+    <!-- Content Descriptions (Aksesibilitas TalkBack) -->
+    <string name="cd_search_icon">Ikon pencarian alamat</string>
+    <string name="cd_account_btn">Menu akun, pengaturan, dan mode simulasi</string>
+    <string name="cd_map_theme">Ubah mode tampilan peta siang atau malam</string>
+    <string name="cd_recenter">Pusatkan peta ke posisi GPS saya</string>
+    <string name="cd_ptt">Tahan untuk bicara ke AI Co-Pilot atau ketuk untuk ketik pesan</string>
+    <string name="cd_sos">Tombol darurat SOS</string>
+    <string name="cd_warning">Ikon peringatan darurat</string>
+    <string name="cd_replay_voice">Putar ulang suara pesan terakhir</string>
+    <string name="cd_next_turn">Arah belokan berikutnya</string>
+
+    <!-- Status & Banner -->
+    <string name="telemetry_ready">Siap navigasi • Tap info sensor</string>
+    <string name="gap_loading">Formasi rapi • Memuat anggota…</string>
+    <string name="banner_offline">Koneksi terputus — Menyambung kembali…</string>
+    <string name="banner_search_loading">Mencari titik lokasi di sekitarmu…</string>
+    <string name="banner_ai_loading">AI Co-Pilot sedang memproses…</string>
+    <string name="banner_gps_weak">Mencari sinyal GPS akurat…</string>
+    <string name="banner_host_offline">Host terputus &gt; 2 menit • Ketuk untuk ambil alih Host</string>
+    <string name="banner_simulation_mode">MODE SIMULASI OFFLINE — Data lokal</string>
+    <string name="btn_open_demo_panel">Panel Demo</string>
+
+    <!-- Pesan Cepat 1-Ketuk -->
+    <string name="quick_wait">Tunggu aku</string>
+    <string name="quick_fuel">BBM tipis</string>
+    <string name="quick_rest">Istirahat</string>
+    <string name="quick_go">Aman, lanjut</string>
+
+    <!-- Dialog SOS & Darurat -->
+    <string name="sos_title_crash">BENTURAN TERDETEKSI!</string>
+    <string name="sos_title_manual">PERINGATAN DARURAT SOS</string>
+    <string name="sos_countdown_default">Mengirim SOS ke rombongan dalam 10 detik…</string>
+    <string name="btn_call_112">Hubungi 112</string>
+    <string name="btn_notify_contact">Kirim Lokasi ke Kontak Darurat</string>
+
+    <!-- Onboarding & Prominent Disclosure -->
+    <string name="onboarding_title_1">Konvoi Rapi dalam 1 Peta</string>
+    <string name="onboarding_desc_1">Pantau posisi teman, jarak formasi, titik singgah SPBU/Masjid, dan laporan hambatan jalan secara real-time tanpa bolak-balik chat.</string>
+    <string name="onboarding_title_2">Suara Hands-Free &amp; AI Co-Pilot</string>
+    <string name="onboarding_desc_2">Tahan tombol bicara besar (64dp) atau pakai tombol cepat 1-ketuk. AI membantu cari tempat singgah dan membacakan kabar rombongan lewat suara.</string>
+    <string name="onboarding_title_3">Keselamatan &amp; Izin Lokasi</string>
+    <string name="onboarding_desc_3">Saat mode konvoi aktif, KoncoDalan memakai GPS &amp; sensor benturan agar rombongan langsung tahu jika terjadi darurat SOS walau layar dimatikan.</string>
+    <string name="btn_onboarding_start">Mulai Pakai KoncoDalan</string>
+
+    <string name="disclosure_bg_title">Penggunaan Data Lokasi Latar Belakang</string>
+    <string name="disclosure_bg_body">KoncoDalan mengumpulkan data lokasi GPS presisi meskipun aplikasi ditutup atau layar dimatikan HANYA saat kamu berada di dalam room konvoi aktif.\n\nData ini digunakan untuk:\n• Membagikan posisimu ke anggota room konvoi secara real-time.\n• Mengirim titik koordinat darurat otomatis jika sensor mendeteksi benturan/SOS.\n\nData lokasi berhenti dibagikan segera setelah kamu keluar dari room konvoi.</string>
+    <string name="disclosure_accept">Setuju &amp; Aktifkan</string>
+
+    <!-- Mode Simulasi Terpisah -->
+    <string name="demo_panel_title">Mode Simulasi Offline</string>
+    <string name="demo_panel_subtitle">Sandbox lokal terpisah dari room Firebase nyata. Aman untuk presentasi &amp; pengujian semua skenario.</string>
+    <string name="demo_section_fleet">Jumlah Rider Virtual</string>
+    <string name="demo_section_scenarios">Skenario Pengujian</string>
+    <string name="demo_2_bots">2 Bot</string>
+    <string name="demo_3_bots">3 Bot</string>
+    <string name="demo_5_bots">5 Bot</string>
+    <string name="demo_scenario_lagging">Rider Keluar Rombongan (&gt; 1 km) + AI</string>
+    <string name="demo_scenario_transit">Rider Usul Singgah (Masjid)</string>
+    <string name="demo_scenario_stopped">Rider Berhenti Mendadak (Amber)</string>
+    <string name="demo_scenario_signal_lost">Rider Sinyal Hilang &gt; 1 Menit (Abu-abu)</string>
+    <string name="demo_scenario_bot_sos">Rider Darurat SOS (Merah)</string>
+    <string name="demo_scenario_hazard">Rider Lapor Jalan Berlubang</string>
+    <string name="demo_scenario_crash">Simulasi Benturan HP (Hitung Mundur SOS)</string>
+    <string name="demo_recover_ok">Pulihkan Formasi OK</string>
+    <string name="demo_exit">Keluar Simulasi</string>
+
+    <!-- Summary & History -->
+    <string name="summary_title">KoncoDalan Touring Card</string>
+    <string name="summary_share">Bagikan Rekap</string>
+    <string name="history_clear_all">Hapus Semua</string>
 </resources>

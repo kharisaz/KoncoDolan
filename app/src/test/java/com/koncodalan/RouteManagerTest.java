@@ -1,0 +1,61 @@
+package com.koncodalan;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertTrue;
+
+import com.koncodalan.map.RouteManager;
+import com.koncodalan.model.PlaceResult;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.List;
+import org.junit.Test;
+import org.osmdroid.util.GeoPoint;
+
+public class RouteManagerTest {
+
+    @Test
+    public void splitRouteAtStop_splitsIntoPrimaryAndSecondaryLegs() {
+        List<GeoPoint> route = Arrays.asList(
+                new GeoPoint(-7.2500, 112.7500),
+                new GeoPoint(-7.2600, 112.7500),
+                new GeoPoint(-7.2700, 112.7500), // stop near here
+                new GeoPoint(-7.2800, 112.7500),
+                new GeoPoint(-7.2900, 112.7500)
+        );
+        GeoPoint stop = new GeoPoint(-7.2702, 112.7501);
+
+        List<List<GeoPoint>> legs = RouteManager.splitRouteAtStop(route, stop);
+        assertEquals(2, legs.size());
+        assertEquals(3, legs.get(0).size()); // 0..2 (inclusive)
+        assertEquals(3, legs.get(1).size()); // 2..4 (inclusive, continuous at stop)
+        assertEquals(legs.get(0).get(2), legs.get(1).get(0));
+    }
+
+    @Test
+    public void filterPlacesAlongRoute_keepsOnlyCorridorPlacesAhead() {
+        List<GeoPoint> aheadRoute = Arrays.asList(
+                new GeoPoint(-7.2500, 112.7500),
+                new GeoPoint(-7.2600, 112.7500),
+                new GeoPoint(-7.2700, 112.7500)
+        );
+        PlaceResult onRoute = new PlaceResult("Masjid Al-Ikhlas", "Jl. Raya", "MASJID",
+                -7.2600, 112.7510, 1100f); // ~110m from route, ~1.1km ahead
+        PlaceResult farOffRoute = new PlaceResult("Masjid Jauh", "Jl. Lain", "MASJID",
+                -7.2600, 112.7750, 2900f); // ~2.7km off route
+
+        List<PlaceResult> filtered = RouteManager.filterPlacesAlongRoute(
+                Arrays.asList(farOffRoute, onRoute), aheadRoute, 500f);
+
+        assertEquals(1, filtered.size());
+        assertEquals("Masjid Al-Ikhlas", filtered.get(0).getName());
+        assertTrue(filtered.get(0).getAddress().contains("Sejalur"));
+    }
+
+    @Test
+    public void splitRouteAtStop_nullStopReturnsFullPrimaryAndEmptySecondary() {
+        List<GeoPoint> route = Collections.singletonList(new GeoPoint(-7.25, 112.75));
+        List<List<GeoPoint>> legs = RouteManager.splitRouteAtStop(route, null);
+        assertEquals(1, legs.get(0).size());
+        assertTrue(legs.get(1).isEmpty());
+    }
+}

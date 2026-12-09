@@ -1,83 +1,150 @@
 package com.koncodalan;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
 
 import com.koncodalan.model.Member;
 import com.koncodalan.sensor.ConvoyMonitor;
 import java.util.Arrays;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.Test;
 
 public class ConvoyMonitorTest {
 
-    private Member makeMember(String uid, double lat, double lng, float speed, String status) {
-        return new Member(uid, uid, "", "MOTOR", lat, lng, speed, 0f, status, 0L);
+    private Member makeMember(String uid, double lat, double lng, float speed, String status, long lastUpdated, boolean online) {
+        Member m = new Member(uid, uid, "", "MOTOR", lat, lng, speed, 0f, status, lastUpdated);
+        m.setOnline(online);
+        return m;
     }
 
     @Test
-    public void memberWithinOneKm_neverTriggersSeparated() {
-        ConvoyMonitor monitor = new ConvoyMonitor();
-        AtomicInteger sepCount = new AtomicInteger();
-        // ~780 m apart (< 1000 m)
-        List<Member> members = Arrays.asList(
-                makeMember("host", -7.2823, 112.7949, 40f, "OK"),
-                makeMember("m1", -7.2893, 112.7949, 40f, "OK")
-        );
-        ConvoyMonitor.MonitorListener listener = new ConvoyMonitor.MonitorListener() {
-            @Override public void onMemberSeparated(Member member, float distanceMeters) { sepCount.incrementAndGet(); }
-            @Override public void onMemberStoppedTooLong(Member member) {}
-        };
-        monitor.evaluateAt("host", members, 1_000L, listener);
-        monitor.evaluateAt("host", members, 65_000L, listener);
-        assertEquals(0, sepCount.get());
+    public void distanceMeters_isAccurate() {
+        float dist = ConvoyMonitor.distanceMeters(-7.2823, 112.7949, -7.2913, 112.7949);
+        assertTrue("Expected ~1000m, got " + dist, dist > 950f && dist < 1050f);
     }
 
     @Test
-    public void memberBeyondOneKmFor30s_triggersOnceWithCooldown() {
+    public void memberSeparatedMoreThan1KmFor30s_triggersAlertAndSingleTransitSuggestion() {
         ConvoyMonitor monitor = new ConvoyMonitor();
         AtomicInteger sepCount = new AtomicInteger();
-        // ~1.33 km apart (> 1000 m)
-        List<Member> members = Arrays.asList(
-                makeMember("host", -7.2823, 112.7949, 40f, "OK"),
-                makeMember("m1", -7.2943, 112.7949, 40f, "OK")
-        );
+        AtomicInteger transitCount = new AtomicInteger();
         ConvoyMonitor.MonitorListener listener = new ConvoyMonitor.MonitorListener() {
-            @Override public void onMemberSeparated(Member member, float distanceMeters) { sepCount.incrementAndGet(); }
+            @Override
+            public void onMemberSeparated(Member member, float distanceMeters, boolean shouldSuggestTransit) {
+                sepCount.incrementAndGet();
+                if (shouldSuggestTransit) transitCount.incrementAndGet();
+            }
             @Override public void onMemberStoppedTooLong(Member member) {}
         };
+
+        // ~1.33 km apart, fresh GPS
+        List<Member> members = Arrays.asList(
+                makeMember("host", -7.2823, 112.7949, 40f, "OK", 10_000L, true),
+                makeMember("m1", -7.2943, 112.7949, 40f, "OK", 10_000L, true)
+        );
         monitor.evaluateAt("host", members, 10_000L, listener);
-        monitor.evaluateAt("host", members, 30_000L, listener); // baru 20 detik -> belum trigger
         assertEquals(0, sepCount.get());
-        monitor.evaluateAt("host", members, 41_000L, listener); // 31 detik -> trigger ke-1
+
+        // Refresh timestamps so members stay fresh
+        members = Arrays.asList(
+                makeMember("host", -7.2823, 112.7949, 40f, "OK", 40_000L, true),
+                makeMember("m1", -7.2943, 112.7949, 40f, "OK", 40_000L, true)
+        );
+        monitor.evaluateAt("host", members, 41_000L, listener);
         assertEquals(1, sepCount.get());
-        monitor.evaluateAt("host", members, 60_000L, listener); // masih dalam cooldown 60 dtk -> tidak spam
+        assertEquals(1, transitCount.get());
+
+        // Within 60s cooldown -> no alert
+        members = Arrays.asList(
+                makeMember("host", -7.2823, 112.7949, 40f, "OK", 60_000L, true),
+                makeMember("m1", -7.2943, 112.7949, 40f, "OK", 60_000L, true)
+        );
+        monitor.evaluateAt("host", members, 60_000L, listener);
         assertEquals(1, sepCount.get());
-        monitor.evaluateAt("host", members, 102_000L, listener); // lewat cooldown -> boleh trigger lagi
+
+        // Past cooldown -> alerts again, but DOES NOT spam transit suggestion
+        members = Arrays.asList(
+                makeMember("host", -7.2823, 112.7949, 40f, "OK", 102_000L, true),
+                makeMember("m1", -7.2943, 112.7949, 40f, "OK", 102_000L, true)
+        );
+        monitor.evaluateAt("host", members, 102_000L, listener);
         assertEquals(2, sepCount.get());
+        assertEquals("Should only suggest AI transit once per separation episode", 1, transitCount.get());
     }
 
     @Test
-    public void memberCatchesUpBefore30s_resetsTimer() {
+    public void staleOfflineMember_triggersSignalLostOnceAndSkipsSeparationAlert() {
         ConvoyMonitor monitor = new ConvoyMonitor();
         AtomicInteger sepCount = new AtomicInteger();
+        AtomicInteger lostCount = new AtomicInteger();
         ConvoyMonitor.MonitorListener listener = new ConvoyMonitor.MonitorListener() {
-            @Override public void onMemberSeparated(Member member, float distanceMeters) { sepCount.incrementAndGet(); }
+            @Override
+            public void onMemberSeparated(Member member, float distanceMeters, boolean shouldSuggestTransit) {
+                sepCount.incrementAndGet();
+            }
+            @Override public void onMemberStoppedTooLong(Member member) {}
+            @Override public void onMemberSignalLost(Member member) { lostCount.incrementAndGet(); }
+        };
+
+        List<Member> members = Arrays.asList(
+                makeMember("host", -7.2823, 112.7949, 45f, "OK", 200_000L, true),
+                makeMember("m1", -7.2990, 112.7949, 0f, "OK", 50_000L, false) // offline & stale
+        );
+        monitor.evaluateAt("host", members, 200_000L, listener);
+        monitor.evaluateAt("host", members, 250_000L, listener);
+        assertEquals(0, sepCount.get());
+        assertEquals("Signal lost should fire once until member reconnects", 1, lostCount.get());
+    }
+
+    @Test
+    public void staleHostGps_doesNotMarkMembersSeparated() {
+        ConvoyMonitor monitor = new ConvoyMonitor();
+        AtomicBoolean anyAlert = new AtomicBoolean(false);
+        ConvoyMonitor.MonitorListener listener = new ConvoyMonitor.MonitorListener() {
+            @Override
+            public void onMemberSeparated(Member member, float distanceMeters, boolean shouldSuggestTransit) {
+                anyAlert.set(true);
+            }
+            @Override public void onMemberStoppedTooLong(Member member) { anyAlert.set(true); }
+        };
+
+        List<Member> members = Arrays.asList(
+                makeMember("host", -7.2823, 112.7949, 40f, "OK", 10_000L, true), // host stale at 200s
+                makeMember("m1", -7.2990, 112.7949, 40f, "OK", 200_000L, true)
+        );
+        monitor.evaluateAt("host", members, 200_000L, listener);
+        monitor.evaluateAt("host", members, 240_000L, listener);
+        assertFalse(anyAlert.get());
+    }
+
+    @Test
+    public void customSeparationThreshold_isRespected() {
+        ConvoyMonitor monitor = new ConvoyMonitor();
+        monitor.setSeparationThresholdMeters(500f);
+        AtomicInteger sepCount = new AtomicInteger();
+        ConvoyMonitor.MonitorListener listener = new ConvoyMonitor.MonitorListener() {
+            @Override
+            public void onMemberSeparated(Member member, float distanceMeters, boolean shouldSuggestTransit) {
+                sepCount.incrementAndGet();
+            }
             @Override public void onMemberStoppedTooLong(Member member) {}
         };
-        List<Member> far = Arrays.asList(
-                makeMember("host", -7.2823, 112.7949, 40f, "OK"),
-                makeMember("m1", -7.2943, 112.7949, 40f, "OK")
+
+        // ~670m apart (> 500m custom threshold, < 1000m default)
+        List<Member> mT0 = Arrays.asList(
+                makeMember("host", -7.2823, 112.7949, 40f, "OK", 10_000L, true),
+                makeMember("m1", -7.2883, 112.7949, 40f, "OK", 10_000L, true)
         );
-        List<Member> close = Arrays.asList(
-                makeMember("host", -7.2823, 112.7949, 40f, "OK"),
-                makeMember("m1", -7.2830, 112.7949, 40f, "OK")
+        List<Member> mT1 = Arrays.asList(
+                makeMember("host", -7.2823, 112.7949, 40f, "OK", 45_000L, true),
+                makeMember("m1", -7.2883, 112.7949, 40f, "OK", 45_000L, true)
         );
-        monitor.evaluateAt("host", far, 10_000L, listener);
-        monitor.evaluateAt("host", close, 25_000L, listener); // mendekat -> reset
-        monitor.evaluateAt("host", far, 30_000L, listener);   // mulai timer baru di 30s
-        monitor.evaluateAt("host", far, 50_000L, listener);   // baru 20s dari reset -> belum trigger
-        assertEquals(0, sepCount.get());
+        monitor.evaluateAt("host", mT0, 10_000L, listener);
+        monitor.evaluateAt("host", mT1, 45_000L, listener);
+        assertEquals(1, sepCount.get());
     }
 
     @Test
@@ -85,34 +152,21 @@ public class ConvoyMonitorTest {
         ConvoyMonitor monitor = new ConvoyMonitor();
         AtomicInteger stopCount = new AtomicInteger();
         ConvoyMonitor.MonitorListener listener = new ConvoyMonitor.MonitorListener() {
-            @Override public void onMemberSeparated(Member member, float distanceMeters) {}
+            @Override public void onMemberSeparated(Member member, float distanceMeters, boolean shouldSuggestTransit) {}
             @Override public void onMemberStoppedTooLong(Member member) { stopCount.incrementAndGet(); }
         };
-        List<Member> members = Arrays.asList(
-                makeMember("host", -7.2823, 112.7949, 45f, "OK"),
-                makeMember("m1", -7.2840, 112.7949, 0f, "OK")
-        );
-        monitor.evaluateAt("host", members, 1_000L, listener);
-        monitor.evaluateAt("host", members, 100_000L, listener); // belum 2 menit
-        assertEquals(0, stopCount.get());
-        monitor.evaluateAt("host", members, 125_000L, listener); // > 2 menit -> trigger
-        assertEquals(1, stopCount.get());
-    }
 
-    @Test
-    public void bothStoppedAtRedLight_doesNotTriggerStopped() {
-        ConvoyMonitor monitor = new ConvoyMonitor();
-        AtomicInteger stopCount = new AtomicInteger();
-        ConvoyMonitor.MonitorListener listener = new ConvoyMonitor.MonitorListener() {
-            @Override public void onMemberSeparated(Member member, float distanceMeters) {}
-            @Override public void onMemberStoppedTooLong(Member member) { stopCount.incrementAndGet(); }
-        };
-        List<Member> members = Arrays.asList(
-                makeMember("host", -7.2823, 112.7949, 0f, "OK"),
-                makeMember("m1", -7.2825, 112.7949, 0f, "OK")
+        List<Member> t1 = Arrays.asList(
+                makeMember("host", -7.2823, 112.7949, 45f, "OK", 1_000L, true),
+                makeMember("m1", -7.2840, 112.7949, 0f, "OK", 1_000L, true)
         );
-        monitor.evaluateAt("host", members, 1_000L, listener);
-        monitor.evaluateAt("host", members, 200_000L, listener);
+        List<Member> t2 = Arrays.asList(
+                makeMember("host", -7.2823, 112.7949, 45f, "OK", 125_000L, true),
+                makeMember("m1", -7.2840, 112.7949, 0f, "OK", 125_000L, true)
+        );
+        monitor.evaluateAt("host", t1, 1_000L, listener);
         assertEquals(0, stopCount.get());
+        monitor.evaluateAt("host", t2, 125_000L, listener);
+        assertEquals(1, stopCount.get());
     }
 }

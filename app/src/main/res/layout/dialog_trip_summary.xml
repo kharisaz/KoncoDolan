@@ -58,12 +58,25 @@
                 android:layout_height="48dp"
                 android:layout_marginEnd="8dp"
                 android:layout_weight="1.5"
-                android:text="Bagikan Rekap"
+                android:ellipsize="end"
+                android:insetTop="0dp"
+                android:insetBottom="0dp"
+                android:maxLines="1"
+                android:minWidth="0dp"
+                android:paddingHorizontal="10dp"
+                android:text="Evaluasi AI &amp; Kartu"
                 android:textAllCaps="false"
-                app:backgroundTint="@color/status_ok"
-                app:cornerRadius="14dp"
+                android:textColor="@color/on_primary_btn"
+                android:textStyle="bold"
+                app:autoSizeMaxTextSize="14sp"
+                app:autoSizeMinTextSize="11sp"
+                app:autoSizeTextType="uniform"
+                app:backgroundTint="@color/primary"
+                app:cornerRadius="12dp"
                 app:icon="@drawable/ic_share"
-                app:iconGravity="textStart" />
+                app:iconGravity="textStart"
+                app:iconPadding="6dp"
+                app:iconTint="@color/on_primary_btn" />
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/btnCloseSummary"
@@ -71,10 +84,17 @@
                 android:layout_width="0dp"
                 android:layout_height="48dp"
                 android:layout_weight="1"
+                android:ellipsize="end"
+                android:maxLines="1"
+                android:minWidth="0dp"
+                android:paddingHorizontal="8dp"
                 android:text="Tutup"
                 android:textAllCaps="false"
                 android:textColor="@color/text_primary"
-                app:cornerRadius="14dp"
+                app:autoSizeMaxTextSize="14sp"
+                app:autoSizeMinTextSize="11sp"
+                app:autoSizeTextType="uniform"
+                app:cornerRadius="12dp"
                 app:strokeColor="@color/stroke_subtle" />
         </LinearLayout>
     </LinearLayout>
