@@ -72,8 +72,7 @@ public class TurnByTurnTracker {
 
         RouteStep step = steps.get(currentIndex);
         float distMeters = RoomCodeUtil.distanceMeters(lat, lng, step.getManeuverLat(), step.getManeuverLng());
-        boolean isLastStep = (currentIndex == steps.size() - 1)
-                || "arrive".equalsIgnoreCase(step.getManeuverType());
+        boolean isLastStep = (currentIndex == steps.size() - 1);
 
         // Jika pengendara sudah sangat dekat dengan langkah berikutnya, langsung lompat agar sinkron
         if (!isLastStep && currentIndex + 1 < steps.size()) {
@@ -83,8 +82,7 @@ public class TurnByTurnTracker {
                 advanceStep();
                 step = steps.get(currentIndex);
                 distMeters = distNext;
-                isLastStep = (currentIndex == steps.size() - 1)
-                        || "arrive".equalsIgnoreCase(step.getManeuverType());
+                isLastStep = (currentIndex == steps.size() - 1);
             }
         }
 
@@ -137,7 +135,9 @@ public class TurnByTurnTracker {
         if (nextIdx >= steps.size()) return "";
         RouteStep next = steps.get(nextIdx);
         if ("arrive".equalsIgnoreCase(next.getManeuverType())) {
-            return "Lalu tiba di tujuan";
+            return nextIdx == steps.size() - 1
+                    ? "Lalu tiba di tujuan"
+                    : "Lalu tiba di titik singgah";
         }
         String dist = next.getDistanceMeters() > 30
                 ? (" " + RoomCodeUtil.formatDistance((float) next.getDistanceMeters()))

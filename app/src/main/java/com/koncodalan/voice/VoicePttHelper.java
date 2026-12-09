@@ -19,6 +19,7 @@ public class VoicePttHelper {
     private final Intent recognizerIntent;
     private final boolean available;
     private boolean isListening = false;
+    private volatile boolean destroyed = false;
 
     public VoicePttHelper(Context context, VoiceCallback callback) {
         this.available = SpeechRecognizer.isRecognitionAvailable(context);
@@ -47,6 +48,7 @@ public class VoicePttHelper {
             @Override
             public void onError(int error) {
                 isListening = false;
+                if (destroyed) return;
                 String msg;
                 boolean fallback = true;
                 switch (error) {
@@ -77,7 +79,9 @@ public class VoicePttHelper {
             @Override
             public void onResults(Bundle results) {
                 isListening = false;
-                ArrayList<String> matches = results.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);
+                if (destroyed) return;
+                ArrayList<String> matches = results != null
+                        ? results.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION) : null;
                 if (matches != null && !matches.isEmpty()) {
                     callback.onResult(matches.get(0));
                 } else {
@@ -88,7 +92,7 @@ public class VoicePttHelper {
     }
 
     public boolean isAvailable() {
-        return available && speechRecognizer != null;
+        return !destroyed && available && speechRecognizer != null;
     }
 
     public void startListening() {
@@ -103,7 +107,15 @@ public class VoicePttHelper {
         speechRecognizer.stopListening();
     }
 
+    public void cancelListening() {
+        if (!isAvailable() || !isListening) return;
+        isListening = false;
+        speechRecognizer.cancel();
+    }
+
     public void destroy() {
+        destroyed = true;
+        isListening = false;
         if (speechRecognizer != null) {
             speechRecognizer.destroy();
         }

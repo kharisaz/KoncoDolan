@@ -8,22 +8,14 @@
     <string name="btn_ptt_hold">Hold to Talk</string>
     <string name="btn_ptt_listening">Listening… (Release)</string>
     <string name="btn_request_rest">Pit Stop</string>
-    <string name="btn_report_hazard">Report Hazard</string>
     <string name="btn_cancel_sos">I Am Safe</string>
     <string name="btn_sos">SOS</string>
-    <string name="btn_sos_safe">Safe</string>
     <string name="btn_search">Search</string>
-    <string name="btn_account">Account</string>
-    <string name="btn_share">Share</string>
     <string name="btn_leave">Leave</string>
-    <string name="btn_start_convoy">Start Ride</string>
-    <string name="btn_end_convoy">End Convoy</string>
-    <string name="btn_resume_dest">Resume Destination</string>
     <string name="btn_driving_mode">Driving</string>
     <string name="btn_driving_mode_exit">Full Menu</string>
     <string name="action_close">Close</string>
     <string name="action_cancel">Cancel</string>
-    <string name="action_back">Back</string>
     <string name="action_continue">Continue</string>
     <string name="action_later">Later</string>
 
@@ -38,10 +30,6 @@
     <string name="theme_auto">Auto</string>
     <string name="theme_night">Night</string>
     <string name="theme_day">Day</string>
-    <string name="btn_my_location">Location</string>
-    <string name="tooltip_map_theme">Switch map theme: Auto, Night, or Day</string>
-    <string name="tooltip_my_location">Center map to my location</string>
-    <string name="tooltip_account">Account, Emergency Contact &amp; Simulation Lab</string>
 
     <!-- Accessibility Content Descriptions -->
     <string name="cd_search_icon">Search destination icon</string>
@@ -72,8 +60,6 @@
     <string name="quick_go">All clear, go</string>
 
     <!-- SOS & Emergency Dialog -->
-    <string name="sos_title_crash">IMPACT DETECTED!</string>
-    <string name="sos_title_manual">EMERGENCY SOS ALERT</string>
     <string name="sos_countdown_default">Sending SOS to convoy in 10 seconds…</string>
     <string name="btn_call_112">Call 112</string>
     <string name="btn_notify_contact">Send Location to Emergency Contact</string>
@@ -87,31 +73,17 @@
     <string name="onboarding_desc_3">While in an active convoy, KoncoDalan uses GPS and crash sensors so your group is alerted immediately in an SOS even with the screen off.</string>
     <string name="btn_onboarding_start">Start Using KoncoDalan</string>
 
-    <string name="disclosure_bg_title">Background Location Usage</string>
-    <string name="disclosure_bg_body">KoncoDalan collects precise GPS location even when the screen is off ONLY while you are in an active convoy room.\n\nThis data is used to:\n• Share your position with convoy members in real time.\n• Send emergency coordinates automatically if a crash/SOS is detected.\n\nLocation sharing stops immediately once you leave the convoy room.</string>
-    <string name="disclosure_accept">Agree &amp; Enable</string>
-
     <!-- Offline Simulation Lab -->
     <string name="demo_panel_title">Offline Simulation Mode</string>
     <string name="demo_panel_subtitle">Local sandbox isolated from real Firebase rooms. Safe for demos and scenario testing.</string>
-    <string name="demo_section_fleet">Virtual Riders</string>
     <string name="demo_section_scenarios">Test Scenarios</string>
     <string name="demo_2_bots">2 Bots</string>
     <string name="demo_3_bots">3 Bots</string>
     <string name="demo_5_bots">5 Bots</string>
-    <string name="demo_scenario_lagging">Rider Separated (&gt; 1 km) + AI</string>
-    <string name="demo_scenario_transit">Rider Requests Pit Stop (Mosque)</string>
-    <string name="demo_scenario_stopped">Rider Stopped Suddenly (Amber)</string>
-    <string name="demo_scenario_signal_lost">Rider Signal Lost &gt; 1 Min (Gray)</string>
-    <string name="demo_scenario_bot_sos">Rider Emergency SOS (Red)</string>
-    <string name="demo_scenario_hazard">Rider Reports Pothole</string>
-    <string name="demo_scenario_crash">Simulate Crash Impact (SOS Countdown)</string>
     <string name="demo_recover_ok">Restore OK Formation</string>
     <string name="demo_exit">Exit Simulation</string>
 
     <!-- Summary & History -->
-    <string name="summary_title">KoncoDalan Touring Card</string>
-    <string name="summary_share">Share Summary</string>
     <string name="history_clear_all">Clear All</string>
 
     <!-- Hands-Free, Walkie-Talkie, Offline Cache & Accessibility -->
@@ -127,7 +99,6 @@
     <string name="btn_convoy_menu">Convoy Menu &amp; Leave</string>
     <string name="btn_show_tools">Show Tools</string>
     <string name="cd_expand_focus_tools">Show convoy tools</string>
-    <string name="cd_settings_btn">App settings</string>
     <string name="settings_auto_driving_mode">Auto driving focus mode (&gt; 20 km/h)</string>
     <string name="settings_auto_offline_cache">Pre-cache offline map tiles along route</string>
     <string name="settings_section_privacy">Privacy &amp; Local Data</string>

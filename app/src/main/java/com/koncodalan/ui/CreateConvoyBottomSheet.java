@@ -113,7 +113,6 @@ public class CreateConvoyBottomSheet extends BottomSheetDialogFragment {
         }
         applySelectedUi.run();
 
-        Runnable renderChoices = null;
         final java.util.function.BiConsumer<List<PlaceResult>, String> showResults = (places, header) -> {
             if (!isAdded() || getContext() == null) return;
             resultsBox.removeAllViews();
@@ -166,6 +165,10 @@ public class CreateConvoyBottomSheet extends BottomSheetDialogFragment {
                 if (!p.getAddress().isEmpty()) inner.addView(tvAddr);
                 row.addView(inner);
                 row.setOnClickListener(v -> {
+                    if (autoRunnable != null) {
+                        autoHandler.removeCallbacks(autoRunnable);
+                        autoRunnable = null;
+                    }
                     selectedPlace = new PlaceResult(p.getName(), p.getAddress(), p.getCategory(),
                             p.getLat(), p.getLng(), dist, p.getOpeningHours(), p.getBrand(),
                             p.getPhone(), p.getFacilities());
@@ -200,11 +203,15 @@ public class CreateConvoyBottomSheet extends BottomSheetDialogFragment {
             public void afterTextChanged(Editable s) {
                 if (autoRunnable != null) autoHandler.removeCallbacks(autoRunnable);
                 String q = s != null ? s.toString().trim() : "";
-                if (q.length() < 2) return;
+                if (q.length() < 2) {
+                    resultsBox.setVisibility(View.GONE);
+                    return;
+                }
                 autoRunnable = () -> routeManager.autocompletePlaces(q, currentLat, currentLng,
                         new RouteManager.PlaceListCallback() {
                             @Override
                             public void onPlacesFound(List<PlaceResult> places) {
+                                if (!isAdded() || !etQuery.getText().toString().trim().equals(q)) return;
                                 showResults.accept(places, "Saran lokasi");
                             }
                             @Override public void onError(String message) {}
@@ -214,6 +221,10 @@ public class CreateConvoyBottomSheet extends BottomSheetDialogFragment {
         });
 
         Runnable doSearch = () -> {
+            if (autoRunnable != null) {
+                autoHandler.removeCallbacks(autoRunnable);
+                autoRunnable = null;
+            }
             String q = etQuery.getText().toString().trim();
             if (q.isEmpty()) {
                 Toast.makeText(getContext(), "Ketik nama kota atau tempat tujuan", Toast.LENGTH_SHORT).show();
@@ -289,5 +300,12 @@ public class CreateConvoyBottomSheet extends BottomSheetDialogFragment {
         });
 
         return view;
+    }
+
+    @Override
+    public void onDestroyView() {
+        super.onDestroyView();
+        autoHandler.removeCallbacksAndMessages(null);
+        autoRunnable = null;
     }
 }

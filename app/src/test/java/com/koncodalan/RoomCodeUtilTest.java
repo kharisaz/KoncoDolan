@@ -44,4 +44,15 @@ public class RoomCodeUtilTest {
         // Noise diam < 3m ditolak
         assertEquals(0f, RoomCodeUtil.validGpsHopMeters(-7.2823, 112.7949, -7.28231, 112.7949, 10f), 0.01f);
     }
+
+    @Test
+    public void extractInviteCode_parsesRawCodeUrlAndFullInviteMessage() {
+        assertEquals("KNC482", RoomCodeUtil.extractInviteCode("knc-482"));
+        assertEquals("KNC482", RoomCodeUtil.extractInviteCode("https://koncodalan.app/join?code=KNC482"));
+        String fullInvite = "Gabung konvoi KoncoDalan ke Gunung Bromo!\nKode Room: KNC482\nKlik tautan: https://koncodalan.app/join?code=KNC482";
+        assertEquals("KNC482", RoomCodeUtil.extractInviteCode(fullInvite));
+        String labelOnly = "Yuk gabung konvoi, Kode Room: AB92XZ sekarang!";
+        assertEquals("AB92XZ", RoomCodeUtil.extractInviteCode(labelOnly));
+        assertEquals("", RoomCodeUtil.extractInviteCode("   "));
+    }
 }

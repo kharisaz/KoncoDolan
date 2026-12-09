@@ -52,5 +52,12 @@ public class LocalVoiceRouterTest {
                 LocalVoiceRouter.route("Kalau kita mampir makan dulu kira-kira telat jauh nggak?").action);
         assertEquals(LocalVoiceRouter.Action.ROUTE_TO_AI,
                 LocalVoiceRouter.route("Mesin motor agak panas di tanjakan baiknya gimana?").action);
+        // Pertanyaan cuaca/hujan tidak boleh memicu laporan bahaya HUJAN palsu
+        assertEquals(LocalVoiceRouter.Action.ROUTE_TO_AI,
+                LocalVoiceRouter.route("Apakah di depan hujan?").action);
+        assertEquals(LocalVoiceRouter.Action.ROUTE_TO_AI,
+                LocalVoiceRouter.route("Cuaca tujuan hujan?").action);
+        assertEquals(LocalVoiceRouter.Action.ROUTE_TO_AI,
+                LocalVoiceRouter.route("Bagaimana cuaca di Bromo?").action);
     }
 }

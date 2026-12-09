@@ -80,9 +80,12 @@ public class ConvoyViewModel extends ViewModel {
     private final ConvoyMonitor convoyMonitor = new ConvoyMonitor();
     private final List<Member> latestMembers = new ArrayList<>();
     private final List<String> approvedTransitNames = new ArrayList<>();
+    private final List<String> visitedTransitNames = new ArrayList<>();
     private final List<GeoPoint> latestApprovedTransits = new ArrayList<>();
     private final List<GeoPoint> lastDrawnRoutePoints = new ArrayList<>();
     private final List<String> recentLogs = new ArrayList<>();
+    private boolean lastObservedSosSent = false;
+    private boolean lastObservedSosDelivered = false;
     private final List<Hazard> latestHazards = new ArrayList<>();
     private final List<PlaceResult> previewAlternatives = new ArrayList<>();
     private PlaceResult previewPlace = null;
@@ -172,6 +175,8 @@ public class ConvoyViewModel extends ViewModel {
             destLat = 0.0;
             destLng = 0.0;
             uiMode.setValue(BottomUiMode.REGULAR);
+        } else {
+            uiMode.setValue(BottomUiMode.CONVOY);
         }
     }
 
@@ -205,6 +210,7 @@ public class ConvoyViewModel extends ViewModel {
         this.currentRoomStatus = isSimulation ? Constants.ROOM_ACTIVE : Constants.ROOM_WAITING;
         this.tripStartTimeMs = System.currentTimeMillis();
         this.approvedTransitNames.clear();
+        this.visitedTransitNames.clear();
         this.latestApprovedTransits.clear();
         this.latestMembers.clear();
         this.latestHazards.clear();
@@ -214,12 +220,15 @@ public class ConvoyViewModel extends ViewModel {
         this.sweeperUid = null;
         this.roomHostUid = isSimulation ? "sim_host_self" : null;
         this.sosIncidentCount = 0;
+        this.lastObservedSosSent = false;
+        this.lastObservedSosDelivered = false;
         this.peakMemberCount = 1;
         this.latestPendingTransit = null;
         this.lastNotifiedPendingTransitId = null;
         this.manualDrivingOverride = false;
         this.manualDrivingValue = false;
         this.drivingModeActive.setValue(false);
+        this.gapSummary.setValue(null);
         this.convoyMonitor.reset();
         this.convoyMonitor.setSeparationThresholdMeters(separationMeters);
         this.connectionOnline.setValue(true);
@@ -236,14 +245,18 @@ public class ConvoyViewModel extends ViewModel {
         this.latestMembers.clear();
         this.latestHazards.clear();
         this.approvedTransitNames.clear();
+        this.visitedTransitNames.clear();
         this.latestApprovedTransits.clear();
         this.recentLogs.clear();
         this.latestPendingTransit = null;
         this.lastNotifiedPendingTransitId = null;
         this.sosIncidentCount = 0;
+        this.lastObservedSosSent = false;
+        this.lastObservedSosDelivered = false;
         this.peakMemberCount = 1;
         this.manualDrivingOverride = false;
         this.drivingModeActive.setValue(false);
+        this.gapSummary.setValue(null);
         this.nextTurnInstruction.setValue("");
         this.nextTurnDistance.setValue("");
         this.nextTurnAfterInstruction.setValue("");
@@ -381,7 +394,8 @@ public class ConvoyViewModel extends ViewModel {
                 ? Math.max(1L, (System.currentTimeMillis() - tripStartTimeMs) / 60_000L)
                 : 1L;
         entity.durationMinutes = elapsedMin;
-        entity.transitSummary = String.join(", ", approvedTransitNames);
+        List<String> summaryStops = !visitedTransitNames.isEmpty() ? visitedTransitNames : approvedTransitNames;
+        entity.transitSummary = String.join(", ", summaryStops);
         entity.avgSpeedKmh = tel.avgSpeedKmh;
         entity.maxSpeedKmh = tel.maxSpeedKmh;
         entity.sosCount = sosIncidentCount;
@@ -400,6 +414,15 @@ public class ConvoyViewModel extends ViewModel {
     public ConvoyMonitor getConvoyMonitor() { return convoyMonitor; }
     public List<Member> getLatestMembers() { return latestMembers; }
     public List<String> getApprovedTransitNames() { return approvedTransitNames; }
+    public void recordVisitedTransitName(String name) {
+        if (name != null && !name.trim().isEmpty() && !visitedTransitNames.contains(name.trim())) {
+            visitedTransitNames.add(name.trim());
+        }
+    }
+    public boolean isLastObservedSosSent() { return lastObservedSosSent; }
+    public void setLastObservedSosSent(boolean sent) { this.lastObservedSosSent = sent; }
+    public boolean isLastObservedSosDelivered() { return lastObservedSosDelivered; }
+    public void setLastObservedSosDelivered(boolean delivered) { this.lastObservedSosDelivered = delivered; }
     public List<GeoPoint> getLatestApprovedTransits() { return latestApprovedTransits; }
     public List<GeoPoint> getLastDrawnRoutePoints() { return lastDrawnRoutePoints; }
     public List<Hazard> getLatestHazards() { return latestHazards; }

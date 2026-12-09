@@ -21,10 +21,9 @@ export function isRoomExpired(
   }
 
   if (meta.status === "FINISHED") {
-    if (Object.keys(members).length === 0) {
-      return latestActivityMs === 0 || nowMs - latestActivityMs >= finishedRetentionMs;
-    }
-    return nowMs - latestActivityMs >= finishedRetentionMs;
+    const finishedAtMs = Number(meta.finishedAt) || 0;
+    const refTs = finishedAtMs > 0 ? finishedAtMs : latestActivityMs;
+    return refTs <= 0 || nowMs - refTs >= finishedRetentionMs;
   }
 
   if (latestActivityMs <= 0) return true;

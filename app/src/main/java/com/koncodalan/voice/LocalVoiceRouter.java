@@ -34,7 +34,8 @@ public final class LocalVoiceRouter {
     private static final int MAX_LOCAL_WORDS = 8;
 
     private static final Set<String> GUARD_WORDS = new HashSet<>(Arrays.asList(
-            "sudah", "udah", "tadi", "kemarin", "jangan", "nggak", "gak", "ga", "tidak", "bukan", "belum"
+            "sudah", "udah", "tadi", "kemarin", "jangan", "nggak", "gak", "ga", "tidak", "bukan", "belum",
+            "apakah", "apa", "gimana", "bagaimana", "cuaca", "prakiraan", "suhu", "ramalan"
     ));
 
     private static final Set<String> ACTION_WORDS = new HashSet<>(Arrays.asList(

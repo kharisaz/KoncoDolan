@@ -35,6 +35,7 @@ public class VoiceClipRecorder {
     private File outputFile;
     private long startedAtMs = 0L;
     private boolean recording = false;
+    private volatile boolean maxDurationReached = false;
 
     public VoiceClipRecorder(Context context) {
         this.appContext = context.getApplicationContext();
@@ -58,6 +59,12 @@ public class VoiceClipRecorder {
             recorder.setOutputFormat(MediaRecorder.OutputFormat.AMR_NB);
             recorder.setAudioEncoder(MediaRecorder.AudioEncoder.AMR_NB);
             recorder.setMaxDuration(MAX_DURATION_MS);
+            maxDurationReached = false;
+            recorder.setOnInfoListener((mr, what, extra) -> {
+                if (what == MediaRecorder.MEDIA_RECORDER_INFO_MAX_DURATION_REACHED) {
+                    maxDurationReached = true;
+                }
+            });
             recorder.setOutputFile(outputFile.getAbsolutePath());
             recorder.prepare();
             recorder.start();
@@ -74,16 +81,18 @@ public class VoiceClipRecorder {
     public EncodedClip stopAndEncode() {
         if (!recording) return null;
         recording = false;
-        long durationMs = Math.max(0L, System.currentTimeMillis() - startedAtMs);
+        long durationMs = Math.min(MAX_DURATION_MS, Math.max(0L, System.currentTimeMillis() - startedAtMs));
         try {
-            if (recorder != null) {
+            if (recorder != null && !maxDurationReached) {
                 recorder.stop();
             }
         } catch (RuntimeException ignored) {
-            // Rekam terlalu pendek -> abaikan
-            cleanupRecorder();
-            deleteTempFile();
-            return null;
+            // Rekam terlalu pendek -> abaikan (tetap lanjutkan jika maxDurationReached sudah menutup file)
+            if (!maxDurationReached) {
+                cleanupRecorder();
+                deleteTempFile();
+                return null;
+            }
         } finally {
             cleanupRecorder();
         }

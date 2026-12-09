@@ -148,8 +148,7 @@ public class ConvoyBriefingBottomSheet extends BottomSheetDialogFragment {
         tvPace.setText(str(data, "pace_advice", ""));
         tvRest.setText(str(data, "rest_plan", ""));
 
-        recommendedGapMeters = data.has("recommended_gap_meters")
-                ? data.get("recommended_gap_meters").getAsInt() : 500;
+        recommendedGapMeters = safeInt(data, "recommended_gap_meters", 500);
         btnApplyGap.setText("Terapkan Jarak Pisah " + recommendedGapMeters + " m");
         ttsScript = str(data, "tts_script", tvPace.getText().toString());
 
@@ -157,8 +156,11 @@ public class ConvoyBriefingBottomSheet extends BottomSheetDialogFragment {
         if (data.has("checklist") && data.get("checklist").isJsonArray()) {
             JsonArray arr = data.getAsJsonArray("checklist");
             for (int i = 0; i < arr.size(); i++) {
+                if (arr.get(i) == null || !arr.get(i).isJsonPrimitive()) continue;
+                String item = arr.get(i).getAsString().trim();
+                if (item.isEmpty()) continue;
                 MaterialCheckBox cb = new MaterialCheckBox(requireContext());
-                cb.setText(arr.get(i).getAsString());
+                cb.setText(item);
                 cb.setTextColor(ContextCompat.getColor(requireContext(), R.color.text_primary));
                 cb.setTextSize(13f);
                 checklistBox.addView(cb);
@@ -166,9 +168,26 @@ public class ConvoyBriefingBottomSheet extends BottomSheetDialogFragment {
         }
     }
 
+    private int safeInt(JsonObject obj, String key, int def) {
+        if (obj == null || !obj.has(key) || obj.get(key).isJsonNull() || !obj.get(key).isJsonPrimitive()) {
+            return def;
+        }
+        try {
+            return obj.get(key).getAsInt();
+        } catch (Exception ignored) {
+            return def;
+        }
+    }
+
     private String str(JsonObject obj, String key, String def) {
-        if (obj == null || !obj.has(key) || obj.get(key).isJsonNull()) return def;
-        String v = obj.get(key).getAsString().trim();
-        return v.isEmpty() ? def : v;
+        if (obj == null || !obj.has(key) || obj.get(key).isJsonNull() || !obj.get(key).isJsonPrimitive()) {
+            return def;
+        }
+        try {
+            String v = obj.get(key).getAsString().trim();
+            return v.isEmpty() ? def : v;
+        } catch (Exception ignored) {
+            return def;
+        }
     }
 }

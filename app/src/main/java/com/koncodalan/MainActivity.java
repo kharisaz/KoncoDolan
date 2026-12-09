@@ -163,9 +163,8 @@ public class MainActivity extends AppCompatActivity implements MainUiHost {
         ViewCompat.setOnApplyWindowInsetsListener(binding.getRoot(), (v, windowInsets) -> {
             Insets sys = windowInsets.getInsets(
                     WindowInsetsCompat.Type.systemBars() | WindowInsetsCompat.Type.displayCutout());
-            boolean isLandscape = getResources().getConfiguration().orientation
-                    == android.content.res.Configuration.ORIENTATION_LANDSCAPE;
-            if (isLandscape) {
+            boolean isLandscapeLayout = (binding.layoutConvoyTabPage == null);
+            if (isLandscapeLayout) {
                 binding.overlayTop.setPadding(
                         sys.left + padH, sys.top + basePad,
                         sys.right + padH, sys.bottom + basePad);
@@ -788,6 +787,7 @@ public class MainActivity extends AppCompatActivity implements MainUiHost {
             binding.fabToggleMapTheme.setIconResource(R.drawable.ic_light_mode);
             binding.fabToggleMapTheme.setIconTint(ContextCompat.getColorStateList(this, R.color.accent));
         } else {
+            mapHelper.setDarkMode(sosSensorController != null && sosSensorController.isLightDark());
             binding.fabToggleMapTheme.setIconResource(R.drawable.ic_auto_mode);
             binding.fabToggleMapTheme.setIconTint(ContextCompat.getColorStateList(this, R.color.primary));
         }
@@ -1018,7 +1018,7 @@ public class MainActivity extends AppCompatActivity implements MainUiHost {
     @Override public void openJoinConvoySheet(@Nullable String prefillCode) { convoyController.openJoinConvoySheet(prefillCode); }
     @Override public void openRiderRosterSheet() { convoyController.openRiderRosterSheet(); }
     @Override public void openConvoyBriefingSheet() { voiceController.openConvoyBriefingSheet(); }
-    @Override public void openAiTextFallbackDialog() { voiceController.showAiTextFallbackDialog(); }
+    @Override public void resetTurnTracker() { searchNavController.resetTurnTracker(); }
     @Override public void drawCurrentRoute(@Nullable List<GeoPoint> transitStops) { searchNavController.drawCurrentRoute(transitStops); }
     @Override public void drawCurrentRouteDebounced(@Nullable List<GeoPoint> transitStops) { searchNavController.drawCurrentRouteDebounced(transitStops); }
     @Override public void startCatchUpRouteTo(Member target) { searchNavController.startCatchUpRouteTo(target); }
@@ -1069,6 +1069,7 @@ public class MainActivity extends AppCompatActivity implements MainUiHost {
         super.onDestroy();
         mainHandler.removeCallbacksAndMessages(null);
         if (searchNavController != null) searchNavController.onDestroy();
+        if (convoyController != null) convoyController.onDestroy();
         if (sosSensorController != null) sosSensorController.onDestroy();
         if (voiceController != null) voiceController.onDestroy();
         roomManager.detachAllListeners();

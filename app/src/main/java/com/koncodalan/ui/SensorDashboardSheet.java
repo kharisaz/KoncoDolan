@@ -10,6 +10,7 @@ import android.widget.TextView;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.core.content.ContextCompat;
+import androidx.core.view.ViewCompat;
 import com.google.android.material.bottomsheet.BottomSheetDialogFragment;
 import com.koncodalan.R;
 import com.koncodalan.data.local.PreferencesManager;
@@ -32,6 +33,7 @@ public class SensorDashboardSheet extends BottomSheetDialogFragment {
     }
 
     private SensorDataProvider provider;
+    private PreferencesManager prefsManager;
     private final Handler handler = new Handler(Looper.getMainLooper());
     private TextView tvSpeed, tvCoords, tvGpsStatus, tvAzimuth, tvCardinal,
             tvLux, tvLightCond, tvThemeBadge, tvCrashState, tvTripDist;
@@ -54,6 +56,7 @@ public class SensorDashboardSheet extends BottomSheetDialogFragment {
     public View onCreateView(@NonNull LayoutInflater inflater, @Nullable ViewGroup container,
                              @Nullable Bundle savedInstanceState) {
         View view = inflater.inflate(R.layout.bottom_sheet_sensors, container, false);
+        prefsManager = new PreferencesManager(requireContext());
         view.findViewById(R.id.btnCloseSensors).setOnClickListener(v -> dismiss());
 
         tvSpeed = view.findViewById(R.id.tvSensorSpeed);
@@ -91,12 +94,12 @@ public class SensorDashboardSheet extends BottomSheetDialogFragment {
 
         boolean gpsWeak = provider.isGpsWeak();
         tvGpsStatus.setText(gpsWeak ? "Sinyal Lemah" : "Sinyal Akurat");
-        tvGpsStatus.setBackgroundColor(ContextCompat.getColor(requireContext(),
+        ViewCompat.setBackgroundTintList(tvGpsStatus, ContextCompat.getColorStateList(requireContext(),
                 gpsWeak ? R.color.status_warning_container : R.color.status_ok_container));
         tvGpsStatus.setTextColor(ContextCompat.getColor(requireContext(),
                 gpsWeak ? R.color.status_warning : R.color.status_ok));
 
-        int deg = Math.round(provider.getAzimuthDeg());
+        int deg = ((Math.round(provider.getAzimuthDeg()) % 360) + 360) % 360;
         tvAzimuth.setText(deg + "°");
         tvCardinal.setText("Arah " + toCardinalIndonesian(deg));
 
@@ -110,7 +113,7 @@ public class SensorDashboardSheet extends BottomSheetDialogFragment {
             tvLightCond.setText(cond);
         }
 
-        int themeMode = new PreferencesManager(requireContext()).getMapThemeMode();
+        int themeMode = prefsManager != null ? prefsManager.getMapThemeMode() : PreferencesManager.THEME_AUTO;
         tvThemeBadge.setText(themeMode == PreferencesManager.THEME_AUTO ? "Tema Auto"
                 : (themeMode == PreferencesManager.THEME_DARK ? "Kunci Malam" : "Kunci Siang"));
 

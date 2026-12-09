@@ -63,6 +63,7 @@ public class VoiceAndCopilotController {
     private String lastAiPromptText;
     private AiResponse lastAiResponse;
     private String lastAiPoiMeta;
+    private boolean lastAiTransitSubmitted = false;
 
     public VoiceAndCopilotController(MainUiHost host) {
         this.host = host;
@@ -113,7 +114,7 @@ public class VoiceAndCopilotController {
             if (event.getAction() == MotionEvent.ACTION_DOWN) {
                 pttDownTimeMs = System.currentTimeMillis();
                 if (!voicePttHelper.isAvailable()) {
-                    showAiTextFallbackDialog();
+                    // Tunggu ACTION_UP agar tidak membuka 2 sheet bertumpuk
                     return true;
                 }
                 if (ContextCompat.checkSelfPermission(host.getActivity(), Manifest.permission.RECORD_AUDIO)
@@ -147,12 +148,18 @@ public class VoiceAndCopilotController {
                 }
                 v.setBackgroundTintList(ContextCompat.getColorStateList(host.getActivity(), R.color.primary));
                 long heldMs = System.currentTimeMillis() - pttDownTimeMs;
+                boolean isShortTapOrCancel = (event.getAction() == MotionEvent.ACTION_CANCEL) || heldMs < 450;
                 if (voicePttHelper.isAvailable()
                         && ContextCompat.checkSelfPermission(host.getActivity(), Manifest.permission.RECORD_AUDIO)
                         == PackageManager.PERMISSION_GRANTED) {
-                    voicePttHelper.stopListening();
+                    if (isShortTapOrCancel) {
+                        voicePttHelper.cancelListening();
+                    } else {
+                        voicePttHelper.stopListening();
+                    }
                 }
-                if (event.getAction() == MotionEvent.ACTION_UP && heldMs < 450) {
+                if (event.getAction() == MotionEvent.ACTION_UP
+                        && (!voicePttHelper.isAvailable() || heldMs < 450)) {
                     showAiTextFallbackDialog();
                 }
                 return true;
@@ -238,8 +245,12 @@ public class VoiceAndCopilotController {
     }
 
     public void showAiTextFallbackDialog() {
+        if (host.isUiDestroyed()) return;
+        androidx.fragment.app.FragmentManager fm = host.getActivity().getSupportFragmentManager();
+        if (fm.isStateSaved() || fm.findFragmentByTag("AiCopilotSheet") != null) return;
         AiCopilotBottomSheet sheet = new AiCopilotBottomSheet();
-        sheet.setLastExchange(lastAiPromptText, lastAiResponse, lastAiPoiMeta, host.getViewModel().isHost());
+        sheet.setLastExchange(lastAiPromptText, lastAiResponse, lastAiPoiMeta,
+                host.getViewModel().isHost(), lastAiTransitSubmitted);
         sheet.setListener(new AiCopilotBottomSheet.AiPromptListener() {
             @Override
             public void onPromptSubmitted(String prompt) {
@@ -256,7 +267,7 @@ public class VoiceAndCopilotController {
                 proposeSuggestedTransitFromAi(ai);
             }
         });
-        sheet.show(host.getActivity().getSupportFragmentManager(), "AiCopilotSheet");
+        sheet.show(fm, "AiCopilotSheet");
     }
 
     private void startVoicePttFromSheet() {
@@ -275,10 +286,15 @@ public class VoiceAndCopilotController {
 
     private void proposeSuggestedTransitFromAi(AiResponse ai) {
         if (ai == null || ai.getSuggestedLat() == 0.0) return;
+        if (lastAiTransitSubmitted) {
+            host.showQuickNotice("Titik singgah ini sudah diajukan.");
+            return;
+        }
         ConvoyViewModel vm = host.getViewModel();
         String room = vm.getActiveRoomCode();
         String cat = (ai.getCategory() != null && !ai.getCategory().isEmpty()) ? ai.getCategory() : "SPBU";
         if (room != null) {
+            lastAiTransitSubmitted = true;
             String uid = host.getCurrentUid() != null ? host.getCurrentUid() : "anon";
             String uname = host.getCurrentDisplayName();
             TransitPoint tp = new TransitPoint(null, ai.getSuggestedName(), cat,
@@ -295,9 +311,10 @@ public class VoiceAndCopilotController {
         }
     }
 
-    private void recordAiExchange(String prompt, AiResponse ai, double userLat, double userLng) {
+    private void recordAiExchange(String prompt, AiResponse ai, double userLat, double userLng, boolean transitAlreadySubmitted) {
         this.lastAiPromptText = prompt;
         this.lastAiResponse = ai;
+        this.lastAiTransitSubmitted = transitAlreadySubmitted;
         if (ai != null && "SUGGEST_TRANSIT".equals(ai.getActionType()) && ai.getSuggestedLat() != 0.0) {
             float[] dist = new float[1];
             Location.distanceBetween(userLat, userLng, ai.getSuggestedLat(), ai.getSuggestedLng(), dist);
@@ -322,7 +339,7 @@ public class VoiceAndCopilotController {
             AiResponse localAi = new AiResponse();
             localAi.setReplyText(reply);
             localAi.setActionType("NONE");
-            recordAiExchange(spokenText, localAi, snapLat, snapLng);
+            recordAiExchange(spokenText, localAi, snapLat, snapLng, false);
             host.getTtsManager().speak(reply);
             if (targetRoom != null) host.requestNearestTransitByCategory(localDecision.category);
             else host.searchNearestSoloPoi(localDecision.category);
@@ -342,8 +359,10 @@ public class VoiceAndCopilotController {
                 AiResponse localAi = new AiResponse();
                 localAi.setReplyText("Penanda " + localDecision.category + " sudah dipasang dan disiarkan ke rombongan.");
                 localAi.setActionType("ALERT_GROUP");
-                recordAiExchange(spokenText, localAi, snapLat, snapLng);
+                recordAiExchange(spokenText, localAi, snapLat, snapLng, false);
                 host.showQuickNotice("Penanda " + localDecision.category + " dipasang");
+            } else {
+                host.showQuickNotice("Lapor hambatan hanya tersedia saat mode Konvoi aktif.");
             }
             return;
         }
@@ -352,7 +371,7 @@ public class VoiceAndCopilotController {
             AiResponse localAi = new AiResponse();
             localAi.setReplyText(summary);
             localAi.setActionType("NONE");
-            recordAiExchange(spokenText, localAi, snapLat, snapLng);
+            recordAiExchange(spokenText, localAi, snapLat, snapLng, false);
             host.getTtsManager().speak(summary);
             host.showQuickNotice(summary, 2600L);
             return;
@@ -374,7 +393,7 @@ public class VoiceAndCopilotController {
                         if (host.isUiDestroyed()) return;
                         if (response.isSuccessful() && response.body() != null) {
                             AiResponse ai = response.body();
-                            recordAiExchange(spokenText, ai, snapLat, snapLng);
+                            boolean autoSubmittedTransit = false;
                             if (targetRoom != null && targetRoom.equals(vm.getActiveRoomCode())) {
                                 String uid = host.getCurrentUid() != null ? host.getCurrentUid() : "anon";
                                 String uname = host.getCurrentDisplayName();
@@ -387,6 +406,7 @@ public class VoiceAndCopilotController {
                                             System.currentTimeMillis());
                                     if (wasSim) host.getDemoEngine().addTransit(tp);
                                     else host.getRoomManager().requestTransit(targetRoom, tp);
+                                    autoSubmittedTransit = true;
                                 } else if ("ALERT_GROUP".equals(ai.getActionType())) {
                                     String hazType = (ai.getCategory() != null && !ai.getCategory().isEmpty())
                                             ? ai.getCategory() : "MACET";
@@ -401,6 +421,7 @@ public class VoiceAndCopilotController {
                                 host.getTtsManager().speak(ai.getReplyText());
                                 host.showQuickNotice("AI: " + ai.getReplyText(), 2600L);
                             }
+                            recordAiExchange(spokenText, ai, snapLat, snapLng, autoSubmittedTransit);
                         } else {
                             handleOfflinePttFallback(spokenText, targetRoom, wasSim, snapLat, snapLng);
                         }

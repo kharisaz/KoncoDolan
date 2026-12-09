@@ -23,8 +23,20 @@ jobs:
       - name: Run backend-ai unit & integration tests
         working-directory: backend-ai
         run: npm test
-      - name: Validate database.rules.json
-        run: node -e "JSON.parse(require('fs').readFileSync('database.rules.json','utf8'))"
+      - name: Validate database.rules.json structure & createRoom read rule
+        run: |
+          node -e '
+            const r = JSON.parse(require("fs").readFileSync("database.rules.json","utf8"));
+            const metaRead = r.rules.rooms["$roomCode"].meta[".read"];
+            const metaWrite = r.rules.rooms["$roomCode"].meta[".write"];
+            if (!metaRead.includes("!data.exists()")) {
+              throw new Error("meta/.read must allow !data.exists() for createRoom runTransaction");
+            }
+            if (!metaWrite.includes("online") || !metaWrite.includes("120000")) {
+              throw new Error("meta/.write host takeover must check online === false and >= 120000ms");
+            }
+            console.log("database.rules.json structure & invariants valid");
+          '
       - name: Run firebase-functions TTL tests
         working-directory: firebase-functions
         run: node --test index.test.js
@@ -69,3 +81,5 @@ jobs:
         run: ./gradlew testDebugUnitTest
       - name: Run Android lint
         run: ./gradlew lintDebug
+      - name: Verify R8 release build
+        run: ./gradlew assembleRelease

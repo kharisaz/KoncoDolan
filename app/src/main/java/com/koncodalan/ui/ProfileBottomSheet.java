@@ -75,18 +75,19 @@ public class ProfileBottomSheet extends BottomSheetDialogFragment {
             });
         }
 
-        // Muat statistik perjalanan lokal dari Room DB
+        // Muat statistik perjalanan lokal dari Room DB (tangkap appContext agar bebas TOCTOU NPE)
+        final android.content.Context appCtx = requireContext().getApplicationContext();
         AppDatabase.databaseWriteExecutor.execute(() -> {
-            if (getContext() == null) return;
-            List<TripHistoryEntity> trips = AppDatabase.getInstance(getContext()).tripHistoryDao().getAllTrips();
+            List<TripHistoryEntity> trips = AppDatabase.getInstance(appCtx).tripHistoryDao().getAllTrips();
             int count = trips != null ? trips.size() : 0;
             double totalKm = 0.0;
             if (trips != null) {
                 for (TripHistoryEntity t : trips) totalKm += t.totalDistanceKm;
             }
             double finalKm = totalKm;
-            if (getActivity() != null) {
-                getActivity().runOnUiThread(() -> {
+            android.app.Activity act = getActivity();
+            if (act != null && !act.isFinishing()) {
+                act.runOnUiThread(() -> {
                     if (!isAdded()) return;
                     tvTrips.setText(String.valueOf(count));
                     tvKm.setText(String.format(Locale.getDefault(), "%.1f km", finalKm));

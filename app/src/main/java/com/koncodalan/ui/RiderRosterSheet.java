@@ -10,6 +10,7 @@ import android.widget.TextView;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.core.content.ContextCompat;
+import androidx.core.view.ViewCompat;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 import com.google.android.material.bottomsheet.BottomSheetDialogFragment;
@@ -174,16 +175,18 @@ public class RiderRosterSheet extends BottomSheetDialogFragment {
             h.tvName.setText(isMe ? (displayName + " (Saya)") : displayName);
             h.tvInitials.setText(extractInitials(displayName));
 
-            // Role badge
+            // Role badge (gunakan backgroundTint agar sudut rounded pill tetap utuh)
             if (isHost) {
                 h.tvRole.setVisibility(View.VISIBLE);
                 h.tvRole.setText("HOST");
-                h.tvRole.setBackgroundColor(ContextCompat.getColor(ctx, R.color.primary_container));
+                ViewCompat.setBackgroundTintList(h.tvRole,
+                        ContextCompat.getColorStateList(ctx, R.color.primary_container));
                 h.tvRole.setTextColor(ContextCompat.getColor(ctx, R.color.on_primary_container));
             } else if (isSweeper) {
                 h.tvRole.setVisibility(View.VISIBLE);
                 h.tvRole.setText("SWEEPER");
-                h.tvRole.setBackgroundColor(ContextCompat.getColor(ctx, R.color.status_sweeper_container));
+                ViewCompat.setBackgroundTintList(h.tvRole,
+                        ContextCompat.getColorStateList(ctx, R.color.status_sweeper_container));
                 h.tvRole.setTextColor(ContextCompat.getColor(ctx, R.color.status_sweeper));
             } else {
                 h.tvRole.setVisibility(View.GONE);
@@ -235,7 +238,8 @@ public class RiderRosterSheet extends BottomSheetDialogFragment {
             }
             h.cardAvatar.setCardBackgroundColor(ContextCompat.getColor(ctx, avatarColor));
             h.tvStatus.setText(statusLabel);
-            h.tvStatus.setBackgroundColor(ContextCompat.getColor(ctx, badgeBg));
+            ViewCompat.setBackgroundTintList(h.tvStatus,
+                    ContextCompat.getColorStateList(ctx, badgeBg));
             h.tvStatus.setTextColor(ContextCompat.getColor(ctx, badgeText));
 
             h.btnFocus.setOnClickListener(v -> {

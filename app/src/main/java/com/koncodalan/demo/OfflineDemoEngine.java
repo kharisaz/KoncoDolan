@@ -108,10 +108,6 @@ public class OfflineDemoEngine {
         return autoDriveEnabled;
     }
 
-    public int getActiveBotCount() {
-        return activeBotCount;
-    }
-
     public void setAutoDriveEnabled(boolean enabled) {
         if (!running) return;
         this.autoDriveEnabled = enabled;
@@ -252,6 +248,16 @@ public class OfflineDemoEngine {
         return activePoints.get(idx);
     }
 
+    private void applyOverriddenBot1Now() {
+        if (overriddenBot1 == null) return;
+        if (botMembers.isEmpty()) {
+            botMembers.add(overriddenBot1);
+        } else {
+            botMembers.set(0, overriddenBot1);
+        }
+        emitMembers();
+    }
+
     public void triggerLaggingBot() {
         if (!running || hostMember == null) return;
         bot1Overridden = true;
@@ -264,7 +270,7 @@ public class OfflineDemoEngine {
                 lagLat, lagLng,
                 22f, hostMember.getBearing(), Constants.STATUS_OK, System.currentTimeMillis()
         );
-        emitMembers();
+        applyOverriddenBot1Now();
     }
 
     public void triggerBotStopped() {
@@ -276,7 +282,7 @@ public class OfflineDemoEngine {
                 behind.getLatitude(), behind.getLongitude(),
                 0f, hostMember.getBearing(), Constants.STATUS_STOPPED, System.currentTimeMillis()
         );
-        emitMembers();
+        applyOverriddenBot1Now();
     }
 
     public void triggerBotSignalLost() {
@@ -290,7 +296,7 @@ public class OfflineDemoEngine {
                 0f, hostMember.getBearing(), Constants.STATUS_OK, twoMinAgo
         );
         overriddenBot1.setOnline(false);
-        emitMembers();
+        applyOverriddenBot1Now();
         if (listener != null) {
             listener.onBroadcast("Monitor Konvoi", "Sinyal Budi terputus > 1 menit. Menampilkan Last Known Location.");
         }
@@ -305,7 +311,7 @@ public class OfflineDemoEngine {
                 behind.getLatitude(), behind.getLongitude(),
                 0f, 0f, Constants.STATUS_SOS, System.currentTimeMillis()
         );
-        emitMembers();
+        applyOverriddenBot1Now();
     }
 
     public void triggerBotTransitRequest() {
@@ -492,6 +498,11 @@ public class OfflineDemoEngine {
         botMembers.clear();
         for (int i = 0; i < activeBotCount; i++) {
             if (i == 0 && bot1Overridden && overriddenBot1 != null) {
+                // Segarkan lastUpdated untuk bot yang tetap online (STOPPED/LAGGING/SOS)
+                // agar tidak salah dianggap Sinyal Hilang di detik ke-61
+                if (overriddenBot1.isOnline()) {
+                    overriddenBot1.setLastUpdated(System.currentTimeMillis());
+                }
                 botMembers.add(overriddenBot1);
                 continue;
             }

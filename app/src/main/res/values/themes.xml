@@ -31,10 +31,13 @@
     </style>
 
     <style name="ThemeOverlay.KoncoDalan.Dialog" parent="ThemeOverlay.Material3.MaterialAlertDialog">
-        <item name="shapeAppearanceOverlay">@style/ShapeAppearance.KoncoDalan.Dialog</item>
-        <item name="android:background">@color/surface_card</item>
+        <item name="alertDialogStyle">@style/Widget.KoncoDalan.AlertDialog</item>
         <item name="colorSurface">@color/surface_card</item>
         <item name="colorPrimary">@color/primary</item>
+    </style>
+
+    <style name="Widget.KoncoDalan.AlertDialog" parent="MaterialAlertDialog.Material3">
+        <item name="shapeAppearanceOverlay">@style/ShapeAppearance.KoncoDalan.Dialog</item>
     </style>
 
     <style name="ShapeAppearance.KoncoDalan.Dialog" parent="ShapeAppearance.Material3.MediumComponent">

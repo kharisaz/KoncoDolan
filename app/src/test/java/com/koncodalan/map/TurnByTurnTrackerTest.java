@@ -57,4 +57,42 @@ public class TurnByTurnTrackerTest {
         assertFalse(tracker.hasActiveSteps());
         assertTrue(banners.get(banners.size() - 1).contains("Tiba"));
     }
+
+    @Test
+    public void tracker_multiLegTransitArrive_advancesWithoutEndingNavigation() {
+        TurnByTurnTracker tracker = new TurnByTurnTracker();
+        RouteStep depart = new RouteStep("depart", "straight", "Jl. Awal",
+                "Lurus terus", 300, -7.2500, 112.7500);
+        // Leg 1 berakhir di titik singgah SPBU (maneuverType == "arrive", tetapi BUKAN step terakhir)
+        RouteStep transitArrive = new RouteStep("arrive", "", "",
+                "Tiba di tujuan", 0, -7.2600, 112.7500);
+        RouteStep nextTurn = new RouteStep("turn", "left", "Jl. Bromo",
+                "Belok kiri ke Jl. Bromo", 800, -7.2700, 112.7500);
+        RouteStep finalArrive = new RouteStep("arrive", "", "",
+                "Tiba di tujuan", 0, -7.2800, 112.7500);
+
+        tracker.setSteps(Arrays.asList(depart, transitArrive, nextTurn, finalArrive));
+        AtomicBoolean arrived = new AtomicBoolean(false);
+        TurnByTurnTracker.Listener listener = new TurnByTurnTracker.Listener() {
+            @Override public void onBannerUpdated(String bannerText) {}
+            @Override public void onVoicePrompt(String spokenPrompt) {}
+            @Override public void onDestinationArrived() { arrived.set(true); }
+        };
+
+        // Sampai di titik singgah (index 1) -> TIDAK boleh memicu onDestinationArrived, harus lanjut ke index 2
+        tracker.onLocationUpdate(-7.2600, 112.7500, listener);
+        assertFalse("Intermediate transit arrive must not end navigation", arrived.get());
+        assertTrue(tracker.hasActiveSteps());
+        assertEquals(2, tracker.getCurrentStepIndex());
+
+        // Lewati belokan berikutnya -> maju ke finalArrive (index 3)
+        tracker.onLocationUpdate(-7.2700, 112.7500, listener);
+        assertFalse(arrived.get());
+        assertEquals(3, tracker.getCurrentStepIndex());
+
+        // Sampai di tujuan akhir sebenarnya -> baru memicu onDestinationArrived
+        tracker.onLocationUpdate(-7.2800, 112.7500, listener);
+        assertTrue(arrived.get());
+        assertFalse(tracker.hasActiveSteps());
+    }
 }

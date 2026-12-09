@@ -49,6 +49,7 @@ public class TransitBottomSheet extends BottomSheetDialogFragment {
 
     private String selectedCategory = "SPBU";
     private boolean alongRouteMode = false;
+    private boolean customSearchActive = false;
 
     private MaterialCardView chipSpbu;
     private MaterialCardView chipMasjid;
@@ -121,6 +122,7 @@ public class TransitBottomSheet extends BottomSheetDialogFragment {
                 Toast.makeText(getContext(), "Ketik nama tempat singgah dulu", Toast.LENGTH_SHORT).show();
                 return;
             }
+            customSearchActive = true;
             setLoading(true);
             if (listener != null) listener.onCustomPlaceRequested(q);
         };
@@ -179,14 +181,26 @@ public class TransitBottomSheet extends BottomSheetDialogFragment {
     }
 
     private void switchCategory(String category) {
+        customSearchActive = false;
         selectedCategory = category;
         updateCategoryChipsVisual();
         triggerCandidateFetch();
     }
 
     private void triggerCandidateFetch() {
+        customSearchActive = false;
         setLoading(true);
         if (listener != null) listener.onFetchCandidates(selectedCategory, alongRouteMode);
+    }
+
+    public void updateCategoryCandidates(@Nullable List<PlaceResult> places, boolean isAlongResult) {
+        if (customSearchActive) return;
+        updateCandidates(places, isAlongResult);
+    }
+
+    public void updateCustomCandidates(@Nullable List<PlaceResult> places) {
+        customSearchActive = true;
+        updateCandidates(places, false);
     }
 
     public void setLoading(boolean loading) {
@@ -376,7 +390,8 @@ public class TransitBottomSheet extends BottomSheetDialogFragment {
     }
 
     private void choosePlace(PlaceResult place) {
-        if (listener != null) listener.onPlaceSelected(place, selectedCategory);
+        String cat = customSearchActive ? "CUSTOM" : selectedCategory;
+        if (listener != null) listener.onPlaceSelected(place, cat);
         dismiss();
     }
 

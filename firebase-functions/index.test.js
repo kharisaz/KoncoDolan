@@ -25,4 +25,22 @@ test("isRoomExpired keeps active recent rooms and purges stale/finished rooms", 
     isRoomExpired({ meta: { status: "FINISHED", createdAt: now - 3 * 3_600_000 } }, now),
     true
   );
+
+  // Konvoi 3 jam yang baru saja selesai (finishedAt 5 menit lalu, members sudah dibersihkan)
+  // harus tetap dipertahankan selama 2 jam agar anggota yang reconnect bisa menerima status FINISHED.
+  assert.equal(
+    isRoomExpired(
+      { meta: { status: "FINISHED", createdAt: now - 3 * 3_600_000, finishedAt: now - 5 * 60_000 } },
+      now
+    ),
+    false
+  );
+
+  assert.equal(
+    isRoomExpired(
+      { meta: { status: "FINISHED", createdAt: now - 5 * 3_600_000, finishedAt: now - 130 * 60_000 } },
+      now
+    ),
+    true
+  );
 });

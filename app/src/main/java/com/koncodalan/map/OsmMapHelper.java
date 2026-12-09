@@ -80,6 +80,7 @@ public class OsmMapHelper {
     private Drawable destinationIconCache;
     private Drawable previewPinIconCache;
     private boolean showMyLocationMarker = true;
+    private CacheManager.CacheManagerTask activeCacheTask;
     private Polyline activeRouteCasing;
     private Polyline activeRouteLine;
     private Polyline secondaryRouteCasing;
@@ -319,117 +320,6 @@ public class OsmMapHelper {
         return d;
     }
 
-    private Drawable getPoiPinIcon(String category, boolean isNearest, boolean isSelected) {
-        String normCat = category != null ? category.toUpperCase(Locale.US) : "PLACE";
-        String key = normCat + "_" + isNearest + "_" + isSelected;
-        Drawable cached = poiPinCache.get(key);
-        if (cached != null) return cached;
-
-        int baseColor;
-        String code;
-        switch (normCat) {
-            case "SPBU":
-                baseColor = Color.parseColor("#DC2626");
-                code = "BBM";
-                break;
-            case "MASJID":
-                baseColor = Color.parseColor("#0F766E");
-                code = "MSJ";
-                break;
-            case "REST_AREA":
-                baseColor = Color.parseColor("#B45309");
-                code = "MKN";
-                break;
-            case "BENGKEL":
-                baseColor = Color.parseColor("#475569");
-                code = "BKL";
-                break;
-            default:
-                baseColor = Color.parseColor("#0284C7");
-                code = "PIN";
-                break;
-        }
-
-        if (isNearest) {
-            // Pin spesial titik paling dekat dengan label pill "★ Terdekat"
-            String label = "★ Terdekat";
-            Paint textPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-            textPaint.setColor(Color.WHITE);
-            textPaint.setTextSize(24f);
-            textPaint.setFakeBoldText(true);
-            textPaint.setTextAlign(Paint.Align.CENTER);
-
-            int pillW = Math.max(150, (int) Math.ceil(textPaint.measureText(label)) + 36);
-            int pillH = 52;
-            int pointerH = 16;
-            int totalH = pillH + pointerH + 6;
-            Bitmap bitmap = Bitmap.createBitmap(pillW, totalH, Bitmap.Config.ARGB_8888);
-            Canvas canvas = new Canvas(bitmap);
-
-            Paint bg = new Paint(Paint.ANTI_ALIAS_FLAG);
-            bg.setColor(baseColor);
-            Paint stroke = new Paint(Paint.ANTI_ALIAS_FLAG);
-            stroke.setColor(isSelected ? Color.parseColor("#FDE047") : Color.WHITE);
-            stroke.setStyle(Paint.Style.STROKE);
-            stroke.setStrokeWidth(isSelected ? 6f : 4f);
-
-            RectF rect = new RectF(4f, 4f, pillW - 4f, pillH);
-            canvas.drawRoundRect(rect, 24f, 24f, bg);
-            canvas.drawRoundRect(rect, 24f, 24f, stroke);
-
-            Path tail = new Path();
-            tail.moveTo(pillW / 2f - 10f, pillH - 1f);
-            tail.lineTo(pillW / 2f + 10f, pillH - 1f);
-            tail.lineTo(pillW / 2f, pillH + pointerH);
-            tail.close();
-            canvas.drawPath(tail, bg);
-
-            canvas.drawText(label, pillW / 2f, pillH / 2f + 10f, textPaint);
-            Drawable d = new BitmapDrawable(context.getResources(), bitmap);
-            poiPinCache.put(key, d);
-            return d;
-        }
-
-        // Pin sebaran untuk titik lainnya (lebih besar & highlight emas jika sedang dipilih)
-        int w = isSelected ? 74 : 58;
-        int h = isSelected ? 88 : 70;
-        Bitmap bitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
-        Canvas canvas = new Canvas(bitmap);
-
-        float cx = w / 2f;
-        float cy = isSelected ? 32f : 26f;
-        float r = isSelected ? 26f : 20f;
-
-        Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG);
-        fill.setColor(baseColor);
-        Paint stroke = new Paint(Paint.ANTI_ALIAS_FLAG);
-        stroke.setColor(isSelected ? Color.parseColor("#FDE047") : Color.WHITE);
-        stroke.setStyle(Paint.Style.STROKE);
-        stroke.setStrokeWidth(isSelected ? 6f : 4f);
-
-        Path tail = new Path();
-        tail.moveTo(cx - r * 0.55f, cy + r * 0.65f);
-        tail.lineTo(cx + r * 0.55f, cy + r * 0.65f);
-        tail.lineTo(cx, h - 4f);
-        tail.close();
-        canvas.drawPath(tail, fill);
-
-        canvas.drawCircle(cx, cy, r, fill);
-        canvas.drawCircle(cx, cy, r, stroke);
-
-        Paint txt = new Paint(Paint.ANTI_ALIAS_FLAG);
-        txt.setColor(Color.WHITE);
-        txt.setTextSize(isSelected ? 19f : 15f);
-        txt.setFakeBoldText(true);
-        txt.setTextAlign(Paint.Align.CENTER);
-        Paint.FontMetrics fm = txt.getFontMetrics();
-        canvas.drawText(code, cx, cy - (fm.ascent + fm.descent) / 2f, txt);
-
-        Drawable d = new BitmapDrawable(context.getResources(), bitmap);
-        poiPinCache.put(key, d);
-        return d;
-    }
-
     public void setDestinationMarker(String name, double lat, double lng) {
         clearPreviewPin();
         if (destinationMarker == null) {
@@ -611,6 +501,10 @@ public class OsmMapHelper {
         if (sampled.get(sampled.size() - 1) != last) sampled.add(last);
 
         try {
+            if (activeCacheTask != null) {
+                activeCacheTask.cancel(true);
+                activeCacheTask = null;
+            }
             CacheManager cacheManager = new CacheManager(mapView);
             BoundingBox bounds = BoundingBox.fromGeoPoints(sampled);
             int estimate = cacheManager.possibleTilesInArea(bounds, 13, 15);
@@ -618,14 +512,17 @@ public class OsmMapHelper {
                 if (callback != null) callback.onCacheFinished(false);
                 return;
             }
-            cacheManager.downloadAreaAsyncNoUI(context, sampled, 13, 15, new CacheManager.CacheManagerCallback() {
+            activeCacheTask = cacheManager.downloadAreaAsyncNoUI(
+                    context.getApplicationContext(), sampled, 13, 15, new CacheManager.CacheManagerCallback() {
                 @Override public void onTaskComplete() {
+                    activeCacheTask = null;
                     if (callback != null) callback.onCacheFinished(true);
                 }
                 @Override public void updateProgress(int progress, int currentZoomLevel, int zoomMin, int zoomMax) {}
                 @Override public void downloadStarted() {}
                 @Override public void setPossibleTilesInArea(int total) {}
                 @Override public void onTaskFailed(int errors) {
+                    activeCacheTask = null;
                     if (callback != null) callback.onCacheFinished(false);
                 }
             });
@@ -637,8 +534,17 @@ public class OsmMapHelper {
 
     public static long clearOfflineTileCache(Context context) {
         java.io.File cacheDir = Configuration.getInstance().getOsmdroidTileCache(context);
-        long freed = deleteDirContents(cacheDir);
-        return freed;
+        long beforeBytes = computeDirBytes(cacheDir);
+        try {
+            org.osmdroid.tileprovider.modules.SqlTileWriter writer =
+                    new org.osmdroid.tileprovider.modules.SqlTileWriter();
+            writer.purgeCache();
+            writer.onDetach();
+        } catch (Exception ignored) {
+            deleteDirContents(cacheDir);
+        }
+        long afterBytes = computeDirBytes(cacheDir);
+        return Math.max(0L, beforeBytes - afterBytes);
     }
 
     public static double getOfflineTileCacheSizeMb(Context context) {
@@ -734,6 +640,7 @@ public class OsmMapHelper {
         while (it.hasNext()) {
             Map.Entry<String, Marker> entry = it.next();
             if (!activeUids.contains(entry.getKey())) {
+                entry.getValue().closeInfoWindow();
                 mapView.getOverlays().remove(entry.getValue());
                 it.remove();
             }
@@ -743,6 +650,7 @@ public class OsmMapHelper {
 
     public void updateTransitMarkers(List<TransitPoint> transits) {
         for (Marker old : transitMarkers.values()) {
+            old.closeInfoWindow();
             mapView.getOverlays().remove(old);
         }
         transitMarkers.clear();
@@ -812,6 +720,7 @@ public class OsmMapHelper {
 
     public void updateHazardMarkers(List<Hazard> hazards) {
         for (Marker old : hazardMarkers.values()) {
+            old.closeInfoWindow();
             mapView.getOverlays().remove(old);
         }
         hazardMarkers.clear();
@@ -905,15 +814,22 @@ public class OsmMapHelper {
     }
 
     public void clearConvoyMarkers() {
+        if (activeCacheTask != null) {
+            activeCacheTask.cancel(true);
+            activeCacheTask = null;
+        }
         for (Marker m : memberMarkers.values()) {
+            m.closeInfoWindow();
             mapView.getOverlays().remove(m);
         }
         memberMarkers.clear();
         for (Marker m : transitMarkers.values()) {
+            m.closeInfoWindow();
             mapView.getOverlays().remove(m);
         }
         transitMarkers.clear();
         for (Marker m : hazardMarkers.values()) {
+            m.closeInfoWindow();
             mapView.getOverlays().remove(m);
         }
         hazardMarkers.clear();

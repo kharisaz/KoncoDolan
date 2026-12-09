@@ -236,10 +236,12 @@ public class FirebaseRoomManager {
                                                  float speed, float bearing, @Nullable String status,
                                                  @Nullable Runnable onServerAcknowledged) {
         if (roomCode == null || uid == null) return;
+        float safeSpeed = Float.isNaN(speed) || Float.isInfinite(speed)
+                ? 0f : Math.max(0f, Math.min(400f, speed));
         Map<String, Object> updates = new HashMap<>();
         updates.put("lat", lat);
         updates.put("lng", lng);
-        updates.put("speed", speed);
+        updates.put("speed", safeSpeed);
         updates.put("bearing", bearing);
         updates.put("online", true);
         if (status != null) {
@@ -303,6 +305,21 @@ public class FirebaseRoomManager {
     }
 
     public void requestTransit(String roomCode, TransitPoint transit) {
+        if (roomCode == null || transit == null) return;
+        String authUid = getAuthenticatedUid();
+        if (authUid == null) return;
+        double lat = transit.getLat();
+        double lng = transit.getLng();
+        if (Double.isNaN(lat) || Double.isNaN(lng) || lat < -90.0 || lat > 90.0 || lng < -180.0 || lng > 180.0) {
+            return;
+        }
+        transit.setName(sanitizeBoundedText(transit.getName(), "Titik Singgah", 120));
+        transit.setCategory(sanitizeBoundedText(transit.getCategory(), "CUSTOM", 40));
+        transit.setRequestedByUid(authUid);
+        transit.setRequestedByName(sanitizeBoundedText(transit.getRequestedByName(), "Pengendara", 80));
+        if (!"PENDING".equals(transit.getStatus()) && !"APPROVED".equals(transit.getStatus())) {
+            transit.setStatus("PENDING");
+        }
         DatabaseReference ref = roomsRef.child(roomCode).child("transits").push();
         transit.setId(ref.getKey());
         ref.setValue(transit);
@@ -352,19 +369,22 @@ public class FirebaseRoomManager {
     }
 
     public ValueEventListener listenBroadcasts(String roomCode, BroadcastListener listener) {
-        final long attachedAtMs = currentServerTimeMs() - 2000L;
+        final boolean[] initialLoaded = {false};
         Query query = roomsRef.child(roomCode).child("broadcasts").limitToLast(5);
         ValueEventListener vel = new ValueEventListener() {
             @Override
             public void onDataChange(@NonNull DataSnapshot snapshot) {
+                if (!initialLoaded[0]) {
+                    initialLoaded[0] = true;
+                    for (DataSnapshot child : snapshot.getChildren()) {
+                        String id = child.getKey();
+                        if (id != null) seenBroadcastIds.add(id);
+                    }
+                    return;
+                }
                 for (DataSnapshot child : snapshot.getChildren()) {
                     String id = child.getKey();
                     if (id == null || seenBroadcastIds.contains(id)) continue;
-                    Long ts = child.child("timestamp").getValue(Long.class);
-                    if (ts != null && ts < attachedAtMs) {
-                        seenBroadcastIds.add(id);
-                        continue;
-                    }
                     String sender = child.child("sender").getValue(String.class);
                     String msg = child.child("message").getValue(String.class);
                     if (sender != null && msg != null) {
@@ -400,19 +420,22 @@ public class FirebaseRoomManager {
     }
 
     public ValueEventListener listenVoiceClips(String roomCode, @Nullable String myUid, VoiceClipListener listener) {
-        final long attachedAtMs = currentServerTimeMs() - 2000L;
+        final boolean[] initialLoaded = {false};
         Query query = roomsRef.child(roomCode).child("voice_clips").limitToLast(3);
         ValueEventListener vel = new ValueEventListener() {
             @Override
             public void onDataChange(@NonNull DataSnapshot snapshot) {
+                if (!initialLoaded[0]) {
+                    initialLoaded[0] = true;
+                    for (DataSnapshot child : snapshot.getChildren()) {
+                        String id = child.getKey();
+                        if (id != null) seenVoiceClipIds.add(id);
+                    }
+                    return;
+                }
                 for (DataSnapshot child : snapshot.getChildren()) {
                     String id = child.getKey();
                     if (id == null || seenVoiceClipIds.contains(id)) continue;
-                    Long ts = child.child("timestamp").getValue(Long.class);
-                    if (ts != null && ts < attachedAtMs) {
-                        seenVoiceClipIds.add(id);
-                        continue;
-                    }
                     String senderUid = child.child("senderUid").getValue(String.class);
                     if (myUid != null && myUid.equals(senderUid)) {
                         seenVoiceClipIds.add(id);
@@ -436,13 +459,14 @@ public class FirebaseRoomManager {
 
     public void reportHazard(String roomCode, Hazard hazard) {
         if (roomCode == null || hazard == null) return;
-        String reporterUid = hazard.getReportedByUid();
-        if (reporterUid == null || reporterUid.trim().isEmpty()) {
-            reporterUid = getAuthenticatedUid();
-        }
+        String reporterUid = getAuthenticatedUid();
         if (reporterUid == null) return;
         hazard.setReportedByUid(reporterUid);
         hazard.setReportedBy(sanitizeBoundedText(hazard.getReportedBy(), "Pengendara", 80));
+        String t = hazard.getType();
+        if (!"MACET".equals(t) && !"LUBANG".equals(t) && !"HUJAN".equals(t) && !"BAHAYA".equals(t)) {
+            hazard.setType("BAHAYA");
+        }
         DatabaseReference ref = roomsRef.child(roomCode).child("hazards").push();
         hazard.setId(ref.getKey());
         ref.setValue(hazard);
@@ -528,6 +552,7 @@ public class FirebaseRoomManager {
         DatabaseReference roomNode = roomsRef.child(roomCode);
         Map<String, Object> metaFinish = new HashMap<>();
         metaFinish.put("status", Constants.ROOM_FINISHED);
+        metaFinish.put("finishedAt", ServerValue.TIMESTAMP);
         metaFinish.put("destinationName", "");
         metaFinish.put("destLat", 0.0);
         metaFinish.put("destLng", 0.0);

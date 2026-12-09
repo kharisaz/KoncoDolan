@@ -56,6 +56,11 @@ public class TransitPickerBottomSheet extends BottomSheetDialogFragment {
         }
     }
 
+    public void updateNearestPlacesIfNotAlongRoute(List<PlaceResult> newPlaces, String newSubtitle) {
+        if (alongRouteMode) return;
+        updatePlaces(newPlaces, newSubtitle, false);
+    }
+
     public void updatePlaces(List<PlaceResult> newPlaces, String newSubtitle, boolean isAlongRoute) {
         this.places = newPlaces != null ? new ArrayList<>(newPlaces) : new ArrayList<>();
         this.subtitle = newSubtitle;
@@ -114,6 +119,7 @@ public class TransitPickerBottomSheet extends BottomSheetDialogFragment {
             return;
         }
 
+        float d = requireContext().getResources().getDisplayMetrics().density;
         int limit = Math.min(8, places.size());
         for (int i = 0; i < limit; i++) {
             PlaceResult p = places.get(i);
@@ -122,11 +128,11 @@ public class TransitPickerBottomSheet extends BottomSheetDialogFragment {
             MaterialCardView card = new MaterialCardView(requireContext());
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-            lp.bottomMargin = 14;
+            lp.bottomMargin = Math.round(8 * d);
             card.setLayoutParams(lp);
-            card.setRadius(32f);
+            card.setRadius(14 * d);
             card.setCardElevation(0f);
-            card.setStrokeWidth(2);
+            card.setStrokeWidth(Math.max(1, Math.round(1.5f * d)));
             card.setStrokeColor(ContextCompat.getColor(requireContext(),
                     isTopPick ? R.color.accent : R.color.stroke_subtle));
             card.setCardBackgroundColor(ContextCompat.getColor(requireContext(),
@@ -136,7 +142,9 @@ public class TransitPickerBottomSheet extends BottomSheetDialogFragment {
 
             LinearLayout inner = new LinearLayout(requireContext());
             inner.setOrientation(LinearLayout.VERTICAL);
-            inner.setPadding(32, 24, 32, 24);
+            int padH = Math.round(14 * d);
+            int padV = Math.round(11 * d);
+            inner.setPadding(padH, padV, padH, padV);
 
             TextView tvName = new TextView(requireContext());
             String prefix = isTopPick ? (alongRouteMode ? "★ Sejalur Terdekat • " : "★ Terdekat • ") : "";

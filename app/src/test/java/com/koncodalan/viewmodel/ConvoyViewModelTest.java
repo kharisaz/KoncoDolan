@@ -78,4 +78,18 @@ public class ConvoyViewModelTest {
         assertEquals("Line 1\nLine 2", vm.appendLog("Line 2"));
         assertEquals("Line 2\nLine 3", vm.appendLog("Line 3"));
     }
+
+    @Test
+    public void visitedTransitNames_persistIntoTripHistoryEvenAfterApprovedCleared() {
+        ConvoyViewModel vm = new ConvoyViewModel();
+        vm.setDestination("Gunung Bromo", -7.9425, 112.9530);
+        vm.recordVisitedTransitName("SPBU Pertamina KM 62");
+        vm.recordVisitedTransitName("Masjid Agung Pasuruan");
+        vm.recordVisitedTransitName("SPBU Pertamina KM 62"); // duplikat diabaikan
+        vm.getApprovedTransitNames().clear(); // simulasi semua transit sudah COMPLETED
+
+        com.koncodalan.data.local.TripHistoryEntity entity = vm.buildTripHistoryEntity("KNC482");
+        assertEquals("SPBU Pertamina KM 62, Masjid Agung Pasuruan", entity.transitSummary);
+        assertEquals("Gunung Bromo", entity.destinationName);
+    }
 }

@@ -16,6 +16,7 @@ import com.google.android.material.button.MaterialButtonToggleGroup;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.google.android.material.materialswitch.MaterialSwitch;
 import com.koncodalan.R;
+import com.koncodalan.data.local.AppDatabase;
 import com.koncodalan.data.local.PreferencesManager;
 import com.koncodalan.map.OsmMapHelper;
 import java.util.Locale;
@@ -113,17 +114,36 @@ public class SettingsBottomSheet extends BottomSheetDialogFragment {
         });
 
         com.google.android.material.button.MaterialButton btnClearMap = view.findViewById(R.id.btnClearOfflineMapCache);
-        double cacheMb = OsmMapHelper.getOfflineTileCacheSizeMb(requireContext());
-        btnClearMap.setText(String.format(Locale.getDefault(),
-                "%s (%.1f MB)", getString(R.string.settings_clear_map_cache), cacheMb));
+        final android.content.Context appCtx = requireContext().getApplicationContext();
+        final String clearLabel = getString(R.string.settings_clear_map_cache);
+        btnClearMap.setText(clearLabel);
+        AppDatabase.databaseWriteExecutor.execute(() -> {
+            double cacheMb = OsmMapHelper.getOfflineTileCacheSizeMb(appCtx);
+            android.app.Activity act = getActivity();
+            if (act != null && !act.isFinishing()) {
+                act.runOnUiThread(() -> {
+                    if (!isAdded()) return;
+                    btnClearMap.setText(String.format(Locale.getDefault(), "%s (%.1f MB)", clearLabel, cacheMb));
+                });
+            }
+        });
         btnClearMap.setOnClickListener(v -> {
-            long freedBytes = OsmMapHelper.clearOfflineTileCache(requireContext());
-            double freedMb = freedBytes / (1024.0 * 1024.0);
-            btnClearMap.setText(String.format(Locale.getDefault(),
-                    "%s (0.0 MB)", getString(R.string.settings_clear_map_cache)));
-            Toast.makeText(getContext(),
-                    String.format(Locale.getDefault(), "Cache peta dibersihkan (%.1f MB)", freedMb),
-                    Toast.LENGTH_SHORT).show();
+            btnClearMap.setEnabled(false);
+            AppDatabase.databaseWriteExecutor.execute(() -> {
+                long freedBytes = OsmMapHelper.clearOfflineTileCache(appCtx);
+                double freedMb = freedBytes / (1024.0 * 1024.0);
+                android.app.Activity act = getActivity();
+                if (act != null && !act.isFinishing()) {
+                    act.runOnUiThread(() -> {
+                        if (!isAdded()) return;
+                        btnClearMap.setEnabled(true);
+                        btnClearMap.setText(String.format(Locale.getDefault(), "%s (0.0 MB)", clearLabel));
+                        Toast.makeText(getContext(),
+                                String.format(Locale.getDefault(), "Cache peta dibersihkan (%.1f MB)", freedMb),
+                                Toast.LENGTH_SHORT).show();
+                    });
+                }
+            });
         });
 
         // 6. Lab Simulasi Offline (terpisah di bagian bawah Pengaturan)

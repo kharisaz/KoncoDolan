@@ -71,6 +71,7 @@ public class ConvoySessionController {
     private final Set<String> locallyArrivedTransitIds = new HashSet<>();
     private long lastSelfLaggingTtsMs = 0L;
     private boolean wasDisconnected = false;
+    private AlertDialog activeConfirmDialog;
 
     public ConvoySessionController(MainUiHost host,
                                    VoiceClipConsumer voiceClipConsumer,
@@ -151,7 +152,23 @@ public class ConvoySessionController {
     }
 
     public void restoreActiveConvoySessionIfRunning() {
-        if (host.getViewModel().getActiveRoomCode() != null) return;
+        ConvoyViewModel vm = host.getViewModel();
+        String existingRoom = vm.getActiveRoomCode();
+        if (existingRoom != null) {
+            // Re-attach listener Firebase atau sandbox demo pasca rekreasi Activity (tema/font/locale)
+            if (vm.isSimulationMode()) {
+                if (!host.getDemoEngine().isRunning()) {
+                    enterSimulationMode();
+                }
+            } else {
+                attachRealConvoyListeners(existingRoom);
+                host.getMapHelper().setShowMyLocationMarker(false);
+                if (vm.hasDestination()) {
+                    host.drawCurrentRoute(vm.getLatestApprovedTransits());
+                }
+            }
+            return;
+        }
         ConvoyServiceBus.ActiveSession active = ConvoyServiceBus.getActiveSession();
         if (active != null && active.roomCode != null && !active.isSimulation) {
             enterRealConvoyMode(active.roomCode, active.isHost,
@@ -179,6 +196,16 @@ public class ConvoySessionController {
             host.startConvoyService(roomCode, user.getUid(), host.getCurrentDisplayName(), false);
         }
 
+        attachRealConvoyListeners(roomCode);
+
+        if (vm.hasDestination()) {
+            host.drawCurrentRoute(null);
+        }
+    }
+
+    private void attachRealConvoyListeners(String roomCode) {
+        ConvoyViewModel vm = host.getViewModel();
+        FirebaseUser user = FirebaseAuth.getInstance().getCurrentUser();
         FirebaseRoomManager rm = host.getRoomManager();
         rm.detachAllListeners();
         if (user != null) {
@@ -191,8 +218,6 @@ public class ConvoySessionController {
                     if (reconnectedCallback != null) {
                         reconnectedCallback.onConnectionRestored();
                     }
-                } else if (reconnectedCallback != null) {
-                    reconnectedCallback.onConnectionRestored();
                 }
             });
         }
@@ -213,10 +238,6 @@ public class ConvoySessionController {
                 voiceClipConsumer.onIncomingVoiceClip(senderName, audioBase64);
             }
         });
-
-        if (vm.hasDestination()) {
-            host.drawCurrentRoute(null);
-        }
     }
 
     public void enterSimulationMode() {
@@ -421,9 +442,14 @@ public class ConvoySessionController {
         FirebaseUser currentUser = FirebaseAuth.getInstance().getCurrentUser();
 
         vm.setRoomHostUid(meta.getHostUid());
-        if (currentUser != null && currentUser.getUid().equals(meta.getHostUid()) && !vm.isHost()) {
-            vm.setHost(true);
-            host.showQuickNotice("Kamu sekarang menjadi Host rombongan ini.", 2600L);
+        if (currentUser != null && meta.getHostUid() != null) {
+            if (currentUser.getUid().equals(meta.getHostUid()) && !vm.isHost()) {
+                vm.setHost(true);
+                host.showQuickNotice("Kamu sekarang menjadi Host rombongan ini.", 2600L);
+            } else if (!currentUser.getUid().equals(meta.getHostUid()) && vm.isHost()) {
+                vm.setHost(false);
+                host.showQuickNotice("Peran Host telah diambil alih anggota lain.", 2600L);
+            }
         }
 
         vm.getConvoyMonitor().setSeparationThresholdMeters(meta.getSeparationThresholdMeters());
@@ -512,7 +538,13 @@ public class ConvoySessionController {
         List<GeoPoint> approvedStops = new ArrayList<>();
         for (TransitPoint tp : transits) {
             if ("PENDING".equals(tp.getStatus())) pending = tp;
+            if ("COMPLETED".equals(tp.getStatus()) && tp.getName() != null) {
+                vm.recordVisitedTransitName(tp.getName());
+            }
             if ("APPROVED".equals(tp.getStatus())) {
+                if (tp.getName() != null) {
+                    vm.recordVisitedTransitName(tp.getName());
+                }
                 if (tp.getId() != null && locallyArrivedTransitIds.contains(tp.getId())) {
                     continue;
                 }
@@ -599,6 +631,7 @@ public class ConvoySessionController {
         vm.setSearchLoading(true);
         final boolean hasRoute = !vm.getLastDrawnRoutePoints().isEmpty();
         final TransitPickerBottomSheet[] activeSheet = new TransitPickerBottomSheet[1];
+        final boolean[] sheetShownOnce = {false};
 
         host.getRouteManager().findNearestPois(category, vm.getLastLat(), vm.getLastLng(),
                 new RouteManager.PlaceListCallback() {
@@ -606,11 +639,16 @@ public class ConvoySessionController {
                     public void onPlacesFound(List<PlaceResult> places) {
                         vm.setSearchLoading(false);
                         if (host.isUiDestroyed() || !targetRoom.equals(vm.getActiveRoomCode())) return;
-                        if (activeSheet[0] != null && activeSheet[0].isAdded()) {
-                            activeSheet[0].updatePlaces(places,
-                                    "Diurutkan dari lokasi paling dekat dengan posisimu", false);
+                        if (sheetShownOnce[0]) {
+                            if (activeSheet[0] != null && activeSheet[0].isAdded()) {
+                                activeSheet[0].updateNearestPlacesIfNotAlongRoute(places,
+                                        "Diurutkan dari lokasi paling dekat dengan posisimu");
+                            }
                             return;
                         }
+                        androidx.fragment.app.FragmentManager fm = host.getActivity().getSupportFragmentManager();
+                        if (fm.isStateSaved()) return;
+                        sheetShownOnce[0] = true;
                         TransitPickerBottomSheet sheet = new TransitPickerBottomSheet();
                         activeSheet[0] = sheet;
                         sheet.setConfig(
@@ -626,16 +664,25 @@ public class ConvoySessionController {
                                 },
                                 alongRoute -> {
                                     if (alongRoute) {
+                                        final boolean[] fellBack = {false};
                                         host.getRouteManager().findPoisAlongRoute(
                                                 category, vm.getLastLat(), vm.getLastLng(),
                                                 vm.getLastDrawnRoutePoints(),
                                                 new RouteManager.PlaceListCallback() {
                                                     @Override
+                                                    public void onFallbackToNearest() {
+                                                        fellBack[0] = true;
+                                                    }
+
+                                                    @Override
                                                     public void onPlacesFound(List<PlaceResult> alongPlaces) {
                                                         if (sheet.isAdded()) {
+                                                            boolean trueAlong = !fellBack[0];
                                                             sheet.updatePlaces(alongPlaces,
-                                                                    "Opsi singgah sejalur di depan rute aktif (tanpa putar balik)",
-                                                                    true);
+                                                                    trueAlong
+                                                                            ? "Opsi singgah sejalur di depan rute aktif (tanpa putar balik)"
+                                                                            : "Tidak ada di jalur sempit — menampilkan terdekat",
+                                                                    trueAlong);
                                                         }
                                                     }
 
@@ -670,32 +717,7 @@ public class ConvoySessionController {
                                                 });
                                     }
                                 });
-                        sheet.show(host.getActivity().getSupportFragmentManager(), "TransitPickerSheet");
-                    }
-
-                    @Override
-                    public void onError(String message) {
-                        vm.setSearchLoading(false);
-                        if (host.isUiDestroyed()) return;
-                        host.showQuickNotice(message);
-                    }
-                });
-    }
-
-    private void requestCustomTransitByQuery(String query) {
-        ConvoyViewModel vm = host.getViewModel();
-        final String targetRoom = vm.getActiveRoomCode();
-        if (targetRoom == null) return;
-        vm.setSearchLoading(true);
-        host.getRouteManager().searchPlaces(query, vm.getLastLat(), vm.getLastLng(),
-                new RouteManager.PlaceListCallback() {
-                    @Override
-                    public void onPlacesFound(List<PlaceResult> places) {
-                        vm.setSearchLoading(false);
-                        if (host.isUiDestroyed()) return;
-                        PlaceResult first = places.get(0);
-                        submitTransitPoint(targetRoom, first.getName(), "CUSTOM",
-                                first.getLat(), first.getLng(), null);
+                        sheet.show(fm, "TransitPickerSheet");
                     }
 
                     @Override
@@ -797,10 +819,18 @@ public class ConvoySessionController {
                 new TransitBottomSheet.TransitActionListener() {
                     @Override
                     public void onFetchCandidates(String category, boolean alongRoute) {
+                        final boolean[] fellBack = {false};
                         RouteManager.PlaceListCallback cb = new RouteManager.PlaceListCallback() {
                             @Override
+                            public void onFallbackToNearest() {
+                                fellBack[0] = true;
+                            }
+
+                            @Override
                             public void onPlacesFound(List<PlaceResult> places) {
-                                if (sheet.isAdded()) sheet.updateCandidates(places, alongRoute);
+                                if (sheet.isAdded()) {
+                                    sheet.updateCategoryCandidates(places, alongRoute && !fellBack[0]);
+                                }
                             }
 
                             @Override
@@ -833,7 +863,7 @@ public class ConvoySessionController {
                                 new RouteManager.PlaceListCallback() {
                                     @Override
                                     public void onPlacesFound(List<PlaceResult> places) {
-                                        if (sheet.isAdded()) sheet.updateCandidates(places, false);
+                                        if (sheet.isAdded()) sheet.updateCustomCandidates(places);
                                     }
 
                                     @Override
@@ -991,7 +1021,8 @@ public class ConvoySessionController {
         String room = vm.getActiveRoomCode();
         String uid = host.getCurrentUid();
         if (room == null || uid == null || vm.isSimulationMode()) return;
-        new MaterialAlertDialogBuilder(host.getActivity())
+        dismissActiveConfirmDialog();
+        activeConfirmDialog = new MaterialAlertDialogBuilder(host.getActivity())
                 .setTitle("Ambil Alih Peran Host?")
                 .setMessage("Host asli terputus lebih dari 2 menit. Kamu dapat mengambil alih kontrol rute & akhiri konvoi.")
                 .setPositiveButton("Ambil Alih Host", (d, w) ->
@@ -1017,8 +1048,9 @@ public class ConvoySessionController {
         ConvoyViewModel vm = host.getViewModel();
         String room = vm.getActiveRoomCode();
         if (room == null) return;
+        dismissActiveConfirmDialog();
         if (vm.isSimulationMode()) {
-            new MaterialAlertDialogBuilder(host.getActivity())
+            activeConfirmDialog = new MaterialAlertDialogBuilder(host.getActivity())
                     .setTitle("Keluar dari Lab Simulasi?")
                     .setMessage("Sandbox offline akan dihentikan dan kamu kembali ke peta utama.")
                     .setPositiveButton("Keluar Simulasi", (d, w) -> exitConvoyOrDemo(false))
@@ -1027,7 +1059,7 @@ public class ConvoySessionController {
             return;
         }
         if (vm.isHost()) {
-            new MaterialAlertDialogBuilder(host.getActivity())
+            activeConfirmDialog = new MaterialAlertDialogBuilder(host.getActivity())
                     .setTitle("Akhiri Konvoi?")
                     .setMessage("Mengakhiri konvoi akan menutup room " + room + " untuk seluruh rombongan dan menyimpan riwayat.")
                     .setPositiveButton("Akhiri untuk Semua", (d, w) -> {
@@ -1047,8 +1079,19 @@ public class ConvoySessionController {
             } else {
                 b.setPositiveButton("Keluar Room", (d, w) -> exitConvoyOrDemo(false));
             }
-            b.setNegativeButton("Tetap di Konvoi", null).show();
+            activeConfirmDialog = b.setNegativeButton("Tetap di Konvoi", null).show();
         }
+    }
+
+    public void onDestroy() {
+        dismissActiveConfirmDialog();
+    }
+
+    private void dismissActiveConfirmDialog() {
+        if (activeConfirmDialog != null && activeConfirmDialog.isShowing()) {
+            activeConfirmDialog.dismiss();
+        }
+        activeConfirmDialog = null;
     }
 
     public void exitConvoyOrDemo(boolean saveHistory) {
@@ -1089,10 +1132,11 @@ public class ConvoySessionController {
         final List<GeoPoint> routeSnapshot = new ArrayList<>(vm.getLastDrawnRoutePoints());
 
         Intent stopSvc = new Intent(host.getActivity(), ConvoyForegroundService.class);
-        stopSvc.setAction(ConvoyForegroundService.ACTION_STOP);
-        host.getActivity().startService(stopSvc);
+        host.getActivity().stopService(stopSvc);
+        ConvoyServiceBus.reset();
 
         vm.clearSession();
+        host.resetTurnTracker();
         host.setHostOfflineBannerActive(false);
         host.resetSosObservedFlags();
         host.dismissSosDialogSafely();
@@ -1101,6 +1145,9 @@ public class ConvoySessionController {
         ActivityMainBinding binding = host.getBinding();
         binding.tvLogChat.setText("");
         binding.cardLogChat.setVisibility(View.GONE);
+        binding.tvGapMeter.setText("Menunggu anggota…");
+        binding.cardGapMeter.setCardBackgroundColor(
+                androidx.core.content.ContextCompat.getColor(host.getActivity(), R.color.cockpit_pill_bg));
         if (binding.cardLaggingAction != null) {
             binding.cardLaggingAction.setVisibility(View.GONE);
         }
@@ -1134,7 +1181,9 @@ public class ConvoySessionController {
                 trip.memberCount, transits);
         tvDetails.setText(detailText);
 
+        dismissActiveConfirmDialog();
         AlertDialog dialog = new MaterialAlertDialogBuilder(host.getActivity()).setView(view).create();
+        activeConfirmDialog = dialog;
         if (dialog.getWindow() != null) {
             dialog.getWindow().setBackgroundDrawableResource(android.R.color.transparent);
         }

@@ -32,7 +32,7 @@ public class LightSensorHelper implements SensorEventListener {
 
     public LightSensorHelper(Context context, LightModeListener listener) {
         this.sensorManager = (SensorManager) context.getSystemService(Context.SENSOR_SERVICE);
-        this.lightSensor = sensorManager.getDefaultSensor(Sensor.TYPE_LIGHT);
+        this.lightSensor = sensorManager != null ? sensorManager.getDefaultSensor(Sensor.TYPE_LIGHT) : null;
         this.listener = listener;
         this.switchToDarkRunnable = () -> {
             waitingForDark = false;
@@ -44,15 +44,21 @@ public class LightSensorHelper implements SensorEventListener {
     }
 
     public void start() {
-        if (lightSensor != null) {
+        if (sensorManager != null && lightSensor != null) {
             sensorManager.registerListener(this, lightSensor, SensorManager.SENSOR_DELAY_NORMAL);
         }
     }
 
     public void stop() {
-        sensorManager.unregisterListener(this);
+        if (sensorManager != null) {
+            sensorManager.unregisterListener(this);
+        }
         waitingForDark = false;
         handler.removeCallbacks(switchToDarkRunnable);
+    }
+
+    public boolean isDark() {
+        return currentDark;
     }
 
     public float getLastLux() {

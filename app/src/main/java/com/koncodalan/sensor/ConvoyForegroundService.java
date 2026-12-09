@@ -7,6 +7,7 @@ import android.app.NotificationManager;
 import android.app.PendingIntent;
 import android.app.Service;
 import android.content.Intent;
+import android.content.pm.ServiceInfo;
 import android.location.Location;
 import android.media.AudioAttributes;
 import android.media.Ringtone;
@@ -22,6 +23,7 @@ import android.os.Vibrator;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.core.app.NotificationCompat;
+import androidx.core.app.ServiceCompat;
 import com.google.android.gms.location.FusedLocationProviderClient;
 import com.google.android.gms.location.LocationCallback;
 import com.google.android.gms.location.LocationRequest;
@@ -94,6 +96,8 @@ public class ConvoyForegroundService extends Service {
     private long stationarySinceMs = 0L;
     private boolean isInPowerSaveInterval = false;
     private String myCurrentStatus = Constants.STATUS_OK;
+    private boolean sosDeliveredToServer = false;
+    private boolean sosBroadcastQueued = false;
 
     private CountDownTimer sosTimer;
     private Vibrator activeVibrator;
@@ -134,11 +138,11 @@ public class ConvoyForegroundService extends Service {
             return START_NOT_STICKY;
         }
         if (ACTION_TRIGGER_SOS.equals(action)) {
-            if (roomCode != null) {
+            if (roomCode != null && !Constants.STATUS_SOS.equals(myCurrentStatus) && sosTimer == null) {
                 String src = intent.getStringExtra(EXTRA_SOS_SOURCE);
                 startSosCountdown(src != null ? src : Constants.SOS_SOURCE_MANUAL);
             }
-            return START_REDELIVER_INTENT;
+            return START_NOT_STICKY;
         }
         if (ACTION_DISPATCH_SOS_NOW.equals(action)) {
             if (sosTimer != null) {
@@ -147,28 +151,28 @@ public class ConvoyForegroundService extends Service {
             }
             stopAlarmFeedback();
             dismissSosNotification();
-            if (roomCode != null) {
+            if (roomCode != null && !Constants.STATUS_SOS.equals(myCurrentStatus)) {
                 dispatchSosNow();
             }
-            return START_REDELIVER_INTENT;
+            return START_NOT_STICKY;
         }
         if (ACTION_CANCEL_SOS.equals(action)) {
             cancelSosInternal();
-            return START_REDELIVER_INTENT;
+            return START_NOT_STICKY;
         }
         if (ACTION_REVOKE_SOS.equals(action)) {
             revokeSosInternal();
-            return START_REDELIVER_INTENT;
+            return START_NOT_STICKY;
         }
         if (ACTION_RELOAD_CALIBRATION.equals(action)) {
             if (crashDetector != null && prefsManager != null) {
                 crashDetector.applyFalseAlarmCalibration(prefsManager.getFalseAlarmCount());
             }
-            return START_REDELIVER_INTENT;
+            return START_NOT_STICKY;
         }
         if (ACTION_RETRY_PENDING_SOS.equals(action)) {
             retryPendingSosIfNeeded();
-            return START_REDELIVER_INTENT;
+            return START_NOT_STICKY;
         }
 
         String newRoom = intent.getStringExtra(EXTRA_ROOM_CODE);
@@ -193,7 +197,16 @@ public class ConvoyForegroundService extends Service {
         }
 
         ConvoyServiceBus.setActiveSession(new ConvoyServiceBus.ActiveSession(newRoom, newHost, newSim));
-        startForeground(NOTIF_TRACKING_ID, buildTrackingNotification());
+        try {
+            int fgType = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q
+                    ? ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION
+                    : 0;
+            ServiceCompat.startForeground(this, NOTIF_TRACKING_ID, buildTrackingNotification(), fgType);
+        } catch (SecurityException | IllegalStateException e) {
+            ConvoyServiceBus.setActiveSession(null);
+            stopSelf();
+            return START_NOT_STICKY;
+        }
         acquireWakeLock();
         startLocationUpdates(MOVING_INTERVAL_MS);
         crashDetector.applyFalseAlarmCalibration(prefsManager.getFalseAlarmCount());
@@ -236,6 +249,8 @@ public class ConvoyForegroundService extends Service {
         stationarySinceMs = 0L;
         isInPowerSaveInterval = false;
         myCurrentStatus = Constants.STATUS_OK;
+        sosDeliveredToServer = false;
+        sosBroadcastQueued = false;
         ConvoyServiceBus.reset();
     }
 
@@ -372,10 +387,13 @@ public class ConvoyForegroundService extends Service {
     }
 
     private void dispatchSosNow() {
+        if (Constants.STATUS_SOS.equals(myCurrentStatus)) return;
         myCurrentStatus = Constants.STATUS_SOS;
+        sosDeliveredToServer = isSimulation;
+        sosBroadcastQueued = false;
         // Jujur soal status pengiriman: di mode nyata, sosDelivered = false sampai server RTDB mengonfirmasi
         ConvoyServiceBus.postSosState(new ConvoyServiceBus.SosState(
-                false, true, isSimulation, 0, activeSosSource));
+                false, true, sosDeliveredToServer, 0, activeSosSource));
 
         if (!isSimulation && roomCode != null && uid != null) {
             double lat = Double.isNaN(lastLat) ? prefsManager.getLastLat() : lastLat;
@@ -383,34 +401,38 @@ public class ConvoyForegroundService extends Service {
             final String src = activeSosSource;
             // Simpan antrean SOS lokal agar tetap terkirim otomatis saat sinyal pulih dari blank spot
             prefsManager.savePendingSos(roomCode, lat, lng, src);
-            dispatchSosPayloadToServer(lat, lng, src);
+            dispatchSosPayloadToServer(lat, lng, src, true);
         }
     }
 
     private void retryPendingSosIfNeeded() {
         if (isSimulation || roomCode == null || uid == null || prefsManager == null) return;
-        if (!prefsManager.hasPendingSosForRoom(roomCode)) return;
+        if (sosDeliveredToServer || !prefsManager.hasPendingSosForRoom(roomCode)) return;
         double lat = Double.isNaN(lastLat) ? prefsManager.getPendingSosLat() : lastLat;
         double lng = Double.isNaN(lastLng) ? prefsManager.getPendingSosLng() : lastLng;
         String src = prefsManager.getPendingSosSource();
         myCurrentStatus = Constants.STATUS_SOS;
-        dispatchSosPayloadToServer(lat, lng, src);
+        dispatchSosPayloadToServer(lat, lng, src, !sosBroadcastQueued);
     }
 
-    private void dispatchSosPayloadToServer(double lat, double lng, String src) {
+    private void dispatchSosPayloadToServer(double lat, double lng, String src, boolean includeBroadcast) {
         roomManager.updateMemberLocationWithCallback(
                 roomCode, uid, lat, lng, 0f, latestCompassAzimuth, Constants.STATUS_SOS,
                 () -> {
                     prefsManager.clearPendingSos();
                     if (Constants.STATUS_SOS.equals(myCurrentStatus)) {
+                        sosDeliveredToServer = true;
                         ConvoyServiceBus.postSosState(new ConvoyServiceBus.SosState(
                                 false, true, true, 0, src));
                     }
                 });
-        String msg = Constants.SOS_SOURCE_CRASH.equals(src)
-                ? (userName + " terdeteksi mengalami benturan keras dan membutuhkan bantuan segera!")
-                : (userName + " menekan tombol darurat SOS dan membutuhkan bantuan segera!");
-        roomManager.sendBroadcast(roomCode, "DARURAT SOS", msg);
+        if (includeBroadcast) {
+            sosBroadcastQueued = true;
+            String msg = Constants.SOS_SOURCE_CRASH.equals(src)
+                    ? (userName + " terdeteksi mengalami benturan keras dan membutuhkan bantuan segera!")
+                    : (userName + " menekan tombol darurat SOS dan membutuhkan bantuan segera!");
+            roomManager.sendBroadcast(roomCode, "DARURAT SOS", msg);
+        }
     }
 
     private void cancelSosInternal() {
@@ -421,14 +443,17 @@ public class ConvoyForegroundService extends Service {
         stopAlarmFeedback();
         dismissSosNotification();
         boolean alreadySent = Constants.STATUS_SOS.equals(myCurrentStatus);
-        ConvoyServiceBus.postSosState(new ConvoyServiceBus.SosState(false, alreadySent, 0, activeSosSource));
+        ConvoyServiceBus.postSosState(new ConvoyServiceBus.SosState(
+                false, alreadySent, alreadySent && sosDeliveredToServer, 0, activeSosSource));
     }
 
     private void revokeSosInternal() {
         cancelSosInternal();
         if (prefsManager != null) prefsManager.clearPendingSos();
         myCurrentStatus = Constants.STATUS_OK;
-        ConvoyServiceBus.postSosState(new ConvoyServiceBus.SosState(false, false, 0, ""));
+        sosDeliveredToServer = false;
+        sosBroadcastQueued = false;
+        ConvoyServiceBus.postSosState(new ConvoyServiceBus.SosState(false, false, false, 0, ""));
         if (!isSimulation && roomCode != null && uid != null) {
             double lat = Double.isNaN(lastLat) ? prefsManager.getLastLat() : lastLat;
             double lng = Double.isNaN(lastLng) ? prefsManager.getLastLng() : lastLng;

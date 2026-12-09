@@ -1,6 +1,7 @@
 package com.koncodalan;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
 import com.koncodalan.map.RouteManager;
@@ -78,5 +79,19 @@ public class RouteManagerTest {
         assertEquals(-7.2650, steps.get(1).getManeuverLat(), 0.0001);
         assertEquals(112.7520, steps.get(1).getManeuverLng(), 0.0001);
         assertEquals("Tiba di tujuan", steps.get(2).getInstruction());
+    }
+
+    @Test
+    public void isPointOffRoute_handlesLongRoutesWithoutFalsePositives() {
+        // Simulasi rute panjang ~44 km dengan 1.000 titik (stride lama = 12, jarak antar sampel ~530m)
+        java.util.List<GeoPoint> longRoute = new java.util.ArrayList<>();
+        for (int i = 0; i <= 1000; i++) {
+            double lat = -7.2500 - (i * 0.0004);
+            longRoute.add(new GeoPoint(lat, 112.7500));
+        }
+        // Tepat di tengah antara dua vertex pada rute panjang -> HARUS dianggap ON-route (false)
+        assertFalse(RouteManager.isPointOffRoute(-7.4502, 112.7500, longRoute, 120f));
+        // 300 m ke timur dari garis rute -> HARUS dianggap OFF-route (true)
+        assertTrue(RouteManager.isPointOffRoute(-7.4502, 112.7530, longRoute, 120f));
     }
 }

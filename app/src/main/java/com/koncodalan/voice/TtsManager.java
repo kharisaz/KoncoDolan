@@ -14,30 +14,51 @@ import java.util.UUID;
  * Manajer Text-to-Speech dengan:
  * - Antrean QUEUE_ADD untuk pesan normal agar pesan bersamaan tidak saling memotong
  * - Prioritas QUEUE_FLUSH khusus pesan darurat SOS
- * - AudioFocus ducking agar musik/navigasi lain meredup rapi saat Co-Pilot berbicara
- * - Replay pesan terakhir
+ * - AudioFocus ducking hanya dilepas saat utterance terakhir benar-benar selesai
+ * - Fallback bahasa otomatis jika paket suara id_ID tidak terpasang
  */
 public class TtsManager {
 
     private final AudioManager audioManager;
     private TextToSpeech tts;
     private AudioFocusRequest focusRequest;
-    private boolean isReady = false;
-    private String lastSpokenText = "";
+    private volatile boolean isReady = false;
+    private volatile boolean destroyed = false;
+    private volatile String latestUtteranceId = "";
+    private volatile String lastSpokenText = "";
 
     public TtsManager(Context context) {
         this.audioManager = (AudioManager) context.getApplicationContext()
                 .getSystemService(Context.AUDIO_SERVICE);
 
         tts = new TextToSpeech(context.getApplicationContext(), status -> {
+            if (destroyed) return;
             if (status == TextToSpeech.SUCCESS) {
                 int res = tts.setLanguage(new Locale("id", "ID"));
+                if (res == TextToSpeech.LANG_MISSING_DATA || res == TextToSpeech.LANG_NOT_SUPPORTED) {
+                    res = tts.setLanguage(Locale.getDefault());
+                }
+                if (res == TextToSpeech.LANG_MISSING_DATA || res == TextToSpeech.LANG_NOT_SUPPORTED) {
+                    res = tts.setLanguage(Locale.US);
+                }
                 isReady = (res != TextToSpeech.LANG_MISSING_DATA && res != TextToSpeech.LANG_NOT_SUPPORTED);
                 tts.setSpeechRate(1.05f);
                 tts.setOnUtteranceProgressListener(new UtteranceProgressListener() {
                     @Override public void onStart(String utteranceId) {}
-                    @Override public void onDone(String utteranceId) { abandonFocus(); }
-                    @Override public void onError(String utteranceId) { abandonFocus(); }
+
+                    @Override
+                    public void onDone(String utteranceId) {
+                        if (utteranceId != null && utteranceId.equals(latestUtteranceId)) {
+                            abandonFocus();
+                        }
+                    }
+
+                    @Override
+                    public void onError(String utteranceId) {
+                        if (utteranceId != null && utteranceId.equals(latestUtteranceId)) {
+                            abandonFocus();
+                        }
+                    }
                 });
             }
         });
@@ -52,8 +73,9 @@ public class TtsManager {
     }
 
     public void replayLast() {
-        if (lastSpokenText != null && !lastSpokenText.isEmpty()) {
-            speakInternal(lastSpokenText, true);
+        String last = lastSpokenText;
+        if (last != null && !last.isEmpty()) {
+            speakInternal(last, true);
         }
     }
 
@@ -61,16 +83,18 @@ public class TtsManager {
         return lastSpokenText;
     }
 
-    private void speakInternal(String text, boolean urgent) {
-        if (!isReady || text == null || text.trim().isEmpty()) return;
-        lastSpokenText = text.trim();
+    private synchronized void speakInternal(String text, boolean urgent) {
+        if (destroyed || !isReady || tts == null || text == null || text.trim().isEmpty()) return;
+        String clean = text.trim();
+        lastSpokenText = clean;
         requestFocus();
         int mode = urgent ? TextToSpeech.QUEUE_FLUSH : TextToSpeech.QUEUE_ADD;
         String utteranceId = "KONCO_" + UUID.randomUUID().toString().substring(0, 8);
-        tts.speak(lastSpokenText, mode, null, utteranceId);
+        latestUtteranceId = utteranceId;
+        tts.speak(clean, mode, null, utteranceId);
     }
 
-    private void requestFocus() {
+    private synchronized void requestFocus() {
         if (audioManager == null) return;
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             if (focusRequest == null) {
@@ -86,18 +110,24 @@ public class TtsManager {
         }
     }
 
-    private void abandonFocus() {
+    private synchronized void abandonFocus() {
         if (audioManager == null) return;
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && focusRequest != null) {
             audioManager.abandonAudioFocusRequest(focusRequest);
         }
     }
 
-    public void shutdown() {
+    public synchronized void shutdown() {
+        destroyed = true;
+        isReady = false;
+        latestUtteranceId = "";
         abandonFocus();
         if (tts != null) {
-            tts.stop();
-            tts.shutdown();
+            try {
+                tts.stop();
+                tts.shutdown();
+            } catch (Exception ignored) {}
+            tts = null;
         }
     }
 }

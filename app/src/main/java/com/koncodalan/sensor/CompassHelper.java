@@ -5,6 +5,9 @@ import android.hardware.Sensor;
 import android.hardware.SensorEvent;
 import android.hardware.SensorEventListener;
 import android.hardware.SensorManager;
+import android.view.Display;
+import android.view.Surface;
+import android.view.WindowManager;
 
 public class CompassHelper implements SensorEventListener {
 
@@ -17,6 +20,7 @@ public class CompassHelper implements SensorEventListener {
     private static final float MIN_DEGREE_DELTA = 3.0f;
     private static final long MIN_EMIT_INTERVAL_MS = 120L;
 
+    private final WindowManager windowManager;
     private final SensorManager sensorManager;
     private final Sensor accelerometer;
     private final Sensor magnetometer;
@@ -24,12 +28,17 @@ public class CompassHelper implements SensorEventListener {
 
     private final float[] gravity = new float[3];
     private final float[] geomagnetic = new float[3];
+    private final float[] rotationMatrix = new float[9];
+    private final float[] remappedMatrix = new float[9];
+    private final float[] inclinationMatrix = new float[9];
+    private final float[] orientation = new float[3];
     private boolean hasGravity = false;
     private boolean hasMagnet = false;
     private float lastEmittedAzimuth = -1f;
     private long lastEmitTimeMs = 0L;
 
     public CompassHelper(Context context, CompassListener listener) {
+        this.windowManager = (WindowManager) context.getSystemService(Context.WINDOW_SERVICE);
         this.sensorManager = (SensorManager) context.getSystemService(Context.SENSOR_SERVICE);
         this.accelerometer = sensorManager != null ? sensorManager.getDefaultSensor(Sensor.TYPE_ACCELEROMETER) : null;
         this.magnetometer = sensorManager != null ? sensorManager.getDefaultSensor(Sensor.TYPE_MAGNETIC_FIELD) : null;
@@ -37,13 +46,10 @@ public class CompassHelper implements SensorEventListener {
     }
 
     public void start() {
-        if (sensorManager == null) return;
-        if (accelerometer != null) {
-            sensorManager.registerListener(this, accelerometer, SensorManager.SENSOR_DELAY_UI);
-        }
-        if (magnetometer != null) {
-            sensorManager.registerListener(this, magnetometer, SensorManager.SENSOR_DELAY_UI);
-        }
+        // Jangan daftarkan accelerometer jika magnetometer tidak tersedia (hemat baterai)
+        if (sensorManager == null || accelerometer == null || magnetometer == null) return;
+        sensorManager.registerListener(this, accelerometer, SensorManager.SENSOR_DELAY_UI);
+        sensorManager.registerListener(this, magnetometer, SensorManager.SENSOR_DELAY_UI);
     }
 
     public void stop() {
@@ -78,11 +84,9 @@ public class CompassHelper implements SensorEventListener {
             long now = System.currentTimeMillis();
             if (now - lastEmitTimeMs < MIN_EMIT_INTERVAL_MS) return;
 
-            float[] R = new float[9];
-            float[] I = new float[9];
-            if (SensorManager.getRotationMatrix(R, I, gravity, geomagnetic)) {
-                float[] orientation = new float[3];
-                SensorManager.getOrientation(R, orientation);
+            if (SensorManager.getRotationMatrix(rotationMatrix, inclinationMatrix, gravity, geomagnetic)) {
+                float[] activeMatrix = remapForDisplayRotation(rotationMatrix);
+                SensorManager.getOrientation(activeMatrix, orientation);
                 float azimuth = (float) Math.toDegrees(orientation[0]);
                 azimuth = (azimuth + 360f) % 360f;
 
@@ -92,6 +96,30 @@ public class CompassHelper implements SensorEventListener {
                     listener.onAzimuthChanged(azimuth);
                 }
             }
+        }
+    }
+
+    private float[] remapForDisplayRotation(float[] inR) {
+        int rotation = Surface.ROTATION_0;
+        if (windowManager != null) {
+            @SuppressWarnings("deprecation")
+            Display display = windowManager.getDefaultDisplay();
+            if (display != null) {
+                rotation = display.getRotation();
+            }
+        }
+        switch (rotation) {
+            case Surface.ROTATION_90:
+                SensorManager.remapCoordinateSystem(inR, SensorManager.AXIS_Y, SensorManager.AXIS_MINUS_X, remappedMatrix);
+                return remappedMatrix;
+            case Surface.ROTATION_180:
+                SensorManager.remapCoordinateSystem(inR, SensorManager.AXIS_MINUS_X, SensorManager.AXIS_MINUS_Y, remappedMatrix);
+                return remappedMatrix;
+            case Surface.ROTATION_270:
+                SensorManager.remapCoordinateSystem(inR, SensorManager.AXIS_MINUS_Y, SensorManager.AXIS_X, remappedMatrix);
+                return remappedMatrix;
+            default:
+                return inR;
         }
     }
 

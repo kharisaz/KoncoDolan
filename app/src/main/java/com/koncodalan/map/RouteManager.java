@@ -35,6 +35,7 @@ public class RouteManager {
     public interface PlaceListCallback {
         void onPlacesFound(List<PlaceResult> places);
         void onError(String message);
+        default void onFallbackToNearest() {}
     }
 
     private static class CachedPoiEntry {
@@ -59,9 +60,22 @@ public class RouteManager {
     private long lastNominatimCallMs = 0L;
     private Call<JsonObject> activeRouteCall;
     private Call<JsonObject> activeOverpassCall;
+    private Call<JsonObject> activeAlongRouteCall;
     private Call<JsonArray> activeNominatimPoiCall;
     private Call<JsonObject> activePhotonPoiCall;
     private Call<JsonObject> activePhotonCall;
+    private Runnable pendingNominatimRunnable;
+
+    private void cancelActivePoiCalls() {
+        if (activeOverpassCall != null && !activeOverpassCall.isCanceled()) activeOverpassCall.cancel();
+        if (activeAlongRouteCall != null && !activeAlongRouteCall.isCanceled()) activeAlongRouteCall.cancel();
+        if (activeNominatimPoiCall != null && !activeNominatimPoiCall.isCanceled()) activeNominatimPoiCall.cancel();
+        if (activePhotonPoiCall != null && !activePhotonPoiCall.isCanceled()) activePhotonPoiCall.cancel();
+        if (pendingNominatimRunnable != null) {
+            mainHandler.removeCallbacks(pendingNominatimRunnable);
+            pendingNominatimRunnable = null;
+        }
+    }
 
     public void fetchRoute(List<GeoPoint> waypoints, RouteCallback callback) {
         if (waypoints == null || waypoints.size() < 2) {
@@ -143,9 +157,7 @@ public class RouteManager {
         }
 
         // Batalkan pencarian POI lama jika user cepat ganti chip
-        if (activeOverpassCall != null && !activeOverpassCall.isCanceled()) activeOverpassCall.cancel();
-        if (activeNominatimPoiCall != null && !activeNominatimPoiCall.isCanceled()) activeNominatimPoiCall.cancel();
-        if (activePhotonPoiCall != null && !activePhotonPoiCall.isCanceled()) activePhotonPoiCall.cancel();
+        cancelActivePoiCalls();
 
         final List<PlaceResult> mergedPool = new ArrayList<>();
         final AtomicBoolean hasDeliveredAny = new AtomicBoolean(false);
@@ -197,7 +209,9 @@ public class RouteManager {
     public void findPoisAlongRoute(String category, double userLat, double userLng,
                                    List<GeoPoint> routePoints, PlaceListCallback callback) {
         String normCat = category != null ? category.trim().toUpperCase(Locale.US) : "SPBU";
+        cancelActivePoiCalls();
         if (routePoints == null || routePoints.size() < 2) {
+            callback.onFallbackToNearest();
             findNearestPois(normCat, userLat, userLng, callback);
             return;
         }
@@ -239,6 +253,7 @@ public class RouteManager {
         }
 
         if (ahead.size() < 2) {
+            callback.onFallbackToNearest();
             findNearestPois(normCat, userLat, userLng, callback);
             return;
         }
@@ -248,12 +263,14 @@ public class RouteManager {
                 south - pad, west - pad, north + pad, east + pad);
         String query = buildOverpassQueryForBbox(normCat, bbox);
 
-        RetrofitClient.getOverpassService()
-                .queryOverpass(Constants.NOMINATIM_USER_AGENT, query)
-                .enqueue(new Callback<JsonObject>() {
+        activeAlongRouteCall = RetrofitClient.getOverpassService()
+                .queryOverpass(Constants.NOMINATIM_USER_AGENT, query);
+        activeAlongRouteCall.enqueue(new Callback<JsonObject>() {
                     @Override
                     public void onResponse(@NonNull Call<JsonObject> call, @NonNull Response<JsonObject> response) {
+                        if (call.isCanceled()) return;
                         if (!response.isSuccessful() || response.body() == null) {
+                            callback.onFallbackToNearest();
                             findNearestPois(normCat, userLat, userLng, callback);
                             return;
                         }
@@ -261,6 +278,7 @@ public class RouteManager {
                         List<PlaceResult> onRoute = filterPlacesAlongRoute(raw, ahead, 600f);
                         if (onRoute.isEmpty()) {
                             // Fallback ke terdekat jika di koridor sempit tidak ada POI
+                            callback.onFallbackToNearest();
                             findNearestPois(normCat, userLat, userLng, callback);
                         } else {
                             callback.onPlacesFound(deduplicateAndSpread(onRoute, 12));
@@ -269,6 +287,8 @@ public class RouteManager {
 
                     @Override
                     public void onFailure(@NonNull Call<JsonObject> call, @NonNull Throwable t) {
+                        if (call.isCanceled()) return;
+                        callback.onFallbackToNearest();
                         findNearestPois(normCat, userLat, userLng, callback);
                     }
                 });
@@ -819,13 +839,19 @@ public class RouteManager {
     }
 
     private void runNominatimThrottled(Runnable task) {
+        if (pendingNominatimRunnable != null) {
+            mainHandler.removeCallbacks(pendingNominatimRunnable);
+            pendingNominatimRunnable = null;
+        }
         long now = System.currentTimeMillis();
         long delay = Math.max(0L, 1100L - (now - lastNominatimCallMs));
         if (delay > 0L) {
-            mainHandler.postDelayed(() -> {
+            pendingNominatimRunnable = () -> {
+                pendingNominatimRunnable = null;
                 lastNominatimCallMs = System.currentTimeMillis();
                 task.run();
-            }, delay);
+            };
+            mainHandler.postDelayed(pendingNominatimRunnable, delay);
         } else {
             lastNominatimCallMs = now;
             task.run();
@@ -833,16 +859,44 @@ public class RouteManager {
     }
 
     public boolean isOffRoute(double lat, double lng, List<GeoPoint> routePoints, float thresholdMeters) {
+        return isPointOffRoute(lat, lng, routePoints, thresholdMeters);
+    }
+
+    public static boolean isPointOffRoute(double lat, double lng, List<GeoPoint> routePoints, float thresholdMeters) {
         if (routePoints == null || routePoints.isEmpty()) return false;
+        if (routePoints.size() == 1) {
+            GeoPoint only = routePoints.get(0);
+            return RoomCodeUtil.distanceMeters(lat, lng, only.getLatitude(), only.getLongitude()) > thresholdMeters;
+        }
         float minDist = Float.MAX_VALUE;
-        int stride = Math.max(1, routePoints.size() / 80);
-        for (int i = 0; i < routePoints.size(); i += stride) {
-            GeoPoint p = routePoints.get(i);
-            float d = RoomCodeUtil.distanceMeters(lat, lng, p.getLatitude(), p.getLongitude());
+        for (int i = 0; i < routePoints.size() - 1; i++) {
+            float d = distanceToSegmentMeters(lat, lng, routePoints.get(i), routePoints.get(i + 1));
             if (d < minDist) minDist = d;
             if (minDist <= thresholdMeters) return false;
         }
         return minDist > thresholdMeters;
+    }
+
+    private static float distanceToSegmentMeters(double lat, double lng, GeoPoint a, GeoPoint b) {
+        double cosLat = Math.cos(Math.toRadians(lat));
+        double metersPerDegLat = 111_320.0;
+        double metersPerDegLng = 111_320.0 * Math.max(0.01, cosLat);
+
+        double ax = (a.getLongitude() - lng) * metersPerDegLng;
+        double ay = (a.getLatitude() - lat) * metersPerDegLat;
+        double bx = (b.getLongitude() - lng) * metersPerDegLng;
+        double by = (b.getLatitude() - lat) * metersPerDegLat;
+
+        double dx = bx - ax;
+        double dy = by - ay;
+        double lenSq = dx * dx + dy * dy;
+        if (lenSq < 1e-6) {
+            return (float) Math.hypot(ax, ay);
+        }
+        double t = Math.max(0.0, Math.min(1.0, -(ax * dx + ay * dy) / lenSq));
+        double projX = ax + t * dx;
+        double projY = ay + t * dy;
+        return (float) Math.hypot(projX, projY);
     }
 
     public static List<RouteStep> extractRouteSteps(JsonObject route) {

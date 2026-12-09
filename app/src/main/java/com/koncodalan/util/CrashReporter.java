@@ -23,7 +23,7 @@ public final class CrashReporter {
     private static final String TAG = "KoncoDalanCrash";
     private static final String CRASH_FILE = "last_crash.log";
     private static final AtomicBoolean installed = new AtomicBoolean(false);
-    private static Context appContext;
+    private static volatile Context appContext;
 
     private CrashReporter() {}
 
@@ -32,9 +32,12 @@ public final class CrashReporter {
         appContext = context.getApplicationContext();
         final Thread.UncaughtExceptionHandler previous = Thread.getDefaultUncaughtExceptionHandler();
         Thread.setDefaultUncaughtExceptionHandler((thread, throwable) -> {
-            persistCrash("UNCAUGHT[" + thread.getName() + "]", throwable);
-            if (previous != null) {
-                previous.uncaughtException(thread, throwable);
+            try {
+                persistCrash("UNCAUGHT[" + thread.getName() + "]", throwable);
+            } finally {
+                if (previous != null) {
+                    previous.uncaughtException(thread, throwable);
+                }
             }
         });
     }
@@ -64,8 +67,9 @@ public final class CrashReporter {
         if (file.exists()) file.delete();
     }
 
-    private static void persistCrash(String header, Throwable throwable) {
-        if (appContext == null || throwable == null) return;
+    private static synchronized void persistCrash(String header, Throwable throwable) {
+        Context ctx = appContext;
+        if (ctx == null || throwable == null) return;
         try {
             StringWriter sw = new StringWriter();
             PrintWriter pw = new PrintWriter(sw);
@@ -73,10 +77,10 @@ public final class CrashReporter {
             pw.println(ts + " | " + header);
             throwable.printStackTrace(pw);
             pw.flush();
-            File file = new File(appContext.getFilesDir(), CRASH_FILE);
+            File file = new File(ctx.getFilesDir(), CRASH_FILE);
             try (FileOutputStream fos = new FileOutputStream(file, false)) {
                 fos.write(sw.toString().getBytes(StandardCharsets.UTF_8));
             }
-        } catch (Exception ignored) {}
+        } catch (Throwable ignored) {}
     }
 }

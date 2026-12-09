@@ -1,8 +1,12 @@
 package com.koncodalan.ui;
 
+import android.app.Activity;
+import android.content.Context;
 import android.content.Intent;
+import android.content.res.ColorStateList;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
+import android.graphics.Color;
 import android.net.Uri;
 import android.os.Bundle;
 import android.view.LayoutInflater;
@@ -13,6 +17,7 @@ import android.widget.Toast;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.core.content.FileProvider;
+import androidx.core.view.ViewCompat;
 import com.google.android.material.bottomsheet.BottomSheetDialogFragment;
 import com.google.firebase.auth.FirebaseAuth;
 import com.google.firebase.auth.FirebaseUser;
@@ -43,6 +48,8 @@ import retrofit2.Response;
  */
 public class TripDebriefBottomSheet extends BottomSheetDialogFragment {
 
+    private static final String ARG_TRIP_ID = "arg_trip_id";
+
     private TripHistoryEntity trip;
     private final List<GeoPoint> routePoints = new ArrayList<>();
     private TripDebriefCalculator.Scores scores;
@@ -56,6 +63,11 @@ public class TripDebriefBottomSheet extends BottomSheetDialogFragment {
 
     public void setTrip(TripHistoryEntity trip) {
         this.trip = trip;
+        if (trip != null && trip.id > 0) {
+            Bundle args = getArguments() != null ? new Bundle(getArguments()) : new Bundle();
+            args.putInt(ARG_TRIP_ID, trip.id);
+            setArguments(args);
+        }
     }
 
     public void setRoutePoints(@Nullable List<GeoPoint> points) {
@@ -71,10 +83,45 @@ public class TripDebriefBottomSheet extends BottomSheetDialogFragment {
         view.findViewById(R.id.btnCloseDebrief).setOnClickListener(v -> dismiss());
 
         if (trip == null) {
+            int savedTripId = getArguments() != null ? getArguments().getInt(ARG_TRIP_ID, 0) : 0;
+            if (savedTripId > 0) {
+                Context appCtx = requireContext().getApplicationContext();
+                AppDatabase.databaseWriteExecutor.execute(() -> {
+                    List<TripHistoryEntity> all = AppDatabase.getInstance(appCtx).tripHistoryDao().getAllTrips();
+                    TripHistoryEntity found = null;
+                    if (all != null) {
+                        for (TripHistoryEntity t : all) {
+                            if (t.id == savedTripId) {
+                                found = t;
+                                break;
+                            }
+                        }
+                    }
+                    TripHistoryEntity resolved = found;
+                    Activity act = getActivity();
+                    if (act != null && !act.isFinishing()) {
+                        act.runOnUiThread(() -> {
+                            if (!isAdded()) return;
+                            if (resolved == null) {
+                                dismissAllowingStateLoss();
+                            } else {
+                                trip = resolved;
+                                bindTripIntoView(view);
+                            }
+                        });
+                    }
+                });
+                return view;
+            }
             dismiss();
             return view;
         }
 
+        bindTripIntoView(view);
+        return view;
+    }
+
+    private void bindTripIntoView(View view) {
         pbLoading = view.findViewById(R.id.pbDebriefLoading);
         cardShareable = view.findViewById(R.id.cardShareableRide);
         tvVerdict = view.findViewById(R.id.tvDebriefVerdict);
@@ -104,20 +151,33 @@ public class TripDebriefBottomSheet extends BottomSheetDialogFragment {
         ((TextView) view.findViewById(R.id.tvDebriefMax)).setText(
                 "Maks " + Math.round(trip.maxSpeedKmh) + " km/j");
 
+        // Fallback teks siap bagikan instan agar tombol WhatsApp selalu aktif walau AI masih memuat
+        latestShareText = String.format(Locale.getDefault(),
+                "Laporan Konvoi KoncoDalan — %s\nJarak %.1f km | Durasi %s | Rata-rata %d km/j | %d SOS",
+                dest, trip.totalDistanceKm, durLabel, Math.round(trip.avgSpeedKmh), trip.sosCount);
+
         RouteTraceView traceView = view.findViewById(R.id.routeTraceView);
         if (traceView != null) {
             traceView.setRoutePoints(routePoints);
         }
 
-        // 3 Fakta Perjalanan Nyata + Kotak Status SOS (Screen 18)
+        // 3 Fakta Perjalanan Nyata + Kotak Status SOS (Screen 18 — merah jika ada SOS)
+        View boxSafety = view.findViewById(R.id.boxDebriefSafety);
         TextView tvSosChip = view.findViewById(R.id.tvDebriefSosChip);
         TextView tvHazardChip = view.findViewById(R.id.tvDebriefHazardChip);
         TextView tvStopsChip = view.findViewById(R.id.tvDebriefStopsChip);
+        boolean hasSos = trip.sosCount > 0;
         if (tvSosChip != null) {
-            tvSosChip.setText(trip.sosCount > 0 ? (trip.sosCount + " SOS") : "0 SOS");
+            tvSosChip.setText(hasSos ? (trip.sosCount + " SOS") : "0 SOS");
+            tvSosChip.setTextColor(Color.parseColor(hasSos ? "#FCA5A5" : "#34D399"));
         }
         if (tvVerdict != null) {
-            tvVerdict.setText(trip.sosCount == 0 ? "AMAN" : "DARURAT");
+            tvVerdict.setText(hasSos ? "DARURAT" : "AMAN");
+            tvVerdict.setTextColor(Color.parseColor(hasSos ? "#FCA5A5" : "#34D399"));
+        }
+        if (boxSafety != null) {
+            ViewCompat.setBackgroundTintList(boxSafety,
+                    ColorStateList.valueOf(Color.parseColor(hasSos ? "#33EF4444" : "#3310B981")));
         }
         if (tvHazardChip != null) {
             tvHazardChip.setText(trip.hazardCount + " Hambatan");
@@ -148,12 +208,11 @@ public class TripDebriefBottomSheet extends BottomSheetDialogFragment {
             try {
                 JsonObject cached = JsonParser.parseString(trip.aiDebriefJson).getAsJsonObject();
                 bindDebriefJson(cached);
-                return view;
+                return;
             } catch (Exception ignored) {}
         }
 
         requestDebriefFromServer();
-        return view;
     }
 
     private void requestDebriefFromServer() {
@@ -241,38 +300,63 @@ public class TripDebriefBottomSheet extends BottomSheetDialogFragment {
 
     private void shareCardAsPng() {
         if (!isAdded() || cardShareable == null) return;
+        int w = cardShareable.getWidth();
+        int h = cardShareable.getHeight();
+        if (w <= 0 || h <= 0) {
+            shareText();
+            return;
+        }
+        final Bitmap bmp;
         try {
-            int w = cardShareable.getWidth();
-            int h = cardShareable.getHeight();
-            if (w <= 0 || h <= 0) {
-                shareText();
-                return;
-            }
-            Bitmap bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
+            bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
             Canvas canvas = new Canvas(bmp);
             cardShareable.draw(canvas);
-
-            File dir = new File(requireContext().getCacheDir(), "ride_cards");
-            if (!dir.exists()) dir.mkdirs();
-            File file = new File(dir, "koncodalan_debrief.png");
-            try (FileOutputStream fos = new FileOutputStream(file)) {
-                bmp.compress(Bitmap.CompressFormat.PNG, 95, fos);
-            }
-            Uri uri = FileProvider.getUriForFile(
-                    requireContext(),
-                    requireContext().getPackageName() + ".fileprovider",
-                    file
-            );
-            Intent intent = new Intent(Intent.ACTION_SEND);
-            intent.setType("image/png");
-            intent.putExtra(Intent.EXTRA_STREAM, uri);
-            intent.putExtra(Intent.EXTRA_TEXT, latestShareText);
-            intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
-            startActivity(Intent.createChooser(intent, "Bagikan Kartu Konvoi"));
-        } catch (Exception e) {
-            Toast.makeText(requireContext(), "Gagal membuat gambar kartu, membagikan teks.", Toast.LENGTH_SHORT).show();
+        } catch (Throwable t) {
             shareText();
+            return;
         }
+
+        final Context appCtx = requireContext().getApplicationContext();
+        final String shareCaption = latestShareText;
+        AppDatabase.databaseWriteExecutor.execute(() -> {
+            Uri uri = null;
+            try {
+                File dir = new File(appCtx.getCacheDir(), "ride_cards");
+                if (!dir.exists()) dir.mkdirs();
+                File file = new File(dir, "koncodalan_debrief.png");
+                try (FileOutputStream fos = new FileOutputStream(file)) {
+                    bmp.compress(Bitmap.CompressFormat.PNG, 95, fos);
+                }
+                uri = FileProvider.getUriForFile(
+                        appCtx,
+                        appCtx.getPackageName() + ".fileprovider",
+                        file
+                );
+            } catch (Exception ignored) {
+                uri = null;
+            } finally {
+                if (!bmp.isRecycled()) bmp.recycle();
+            }
+
+            final Uri finalUri = uri;
+            Activity act = getActivity();
+            if (act != null && !act.isFinishing()) {
+                act.runOnUiThread(() -> {
+                    if (!isAdded()) return;
+                    if (finalUri == null) {
+                        Toast.makeText(getContext(), "Gagal membuat gambar kartu, membagikan teks.", Toast.LENGTH_SHORT).show();
+                        shareText();
+                        return;
+                    }
+                    Intent intent = new Intent(Intent.ACTION_SEND);
+                    intent.setType("image/png");
+                    intent.putExtra(Intent.EXTRA_STREAM, finalUri);
+                    intent.putExtra(Intent.EXTRA_TEXT, shareCaption);
+                    intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                    startActivity(Intent.createChooser(intent, "Bagikan Kartu Konvoi"));
+                });
+            }
+        });
     }
 
     private String str(JsonObject obj, String key, String def) {

@@ -54,7 +54,7 @@ public interface MainUiHost {
     void openJoinConvoySheet(@Nullable String prefillCode);
     void openRiderRosterSheet();
     void openConvoyBriefingSheet();
-    void openAiTextFallbackDialog();
+    void resetTurnTracker();
 
     void drawCurrentRoute(@Nullable List<GeoPoint> transitStops);
     void drawCurrentRouteDebounced(@Nullable List<GeoPoint> transitStops);

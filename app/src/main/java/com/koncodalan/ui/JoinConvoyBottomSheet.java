@@ -72,15 +72,13 @@ public class JoinConvoyBottomSheet extends BottomSheetDialogFragment {
             if (cm != null && cm.hasPrimaryClip() && cm.getPrimaryClip() != null
                     && cm.getPrimaryClip().getItemCount() > 0) {
                 CharSequence clip = cm.getPrimaryClip().getItemAt(0).coerceToText(requireContext());
-                String norm = RoomCodeUtil.normalize(clip != null ? clip.toString() : "");
-                if (norm.length() >= 6) {
-                    etCode.setText(norm.substring(0, 6));
-                } else if (!norm.isEmpty()) {
-                    etCode.setText(norm);
-                } else {
-                    Toast.makeText(getContext(), "Clipboard tidak berisi kode room", Toast.LENGTH_SHORT).show();
+                String extracted = RoomCodeUtil.extractInviteCode(clip != null ? clip.toString() : "");
+                if (RoomCodeUtil.isValid(extracted)) {
+                    etCode.setText(extracted);
+                    return;
                 }
             }
+            Toast.makeText(getContext(), "Clipboard tidak berisi kode room 6 karakter", Toast.LENGTH_SHORT).show();
         });
 
         btnJoin.setOnClickListener(v -> {

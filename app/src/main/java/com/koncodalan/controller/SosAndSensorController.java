@@ -44,14 +44,13 @@ public class SosAndSensorController {
 
     private boolean hasCenteredToUser = false;
     private AlertDialog activeSosDialog;
+    private AlertDialog activeAuxiliaryDialog;
     private TextView tvSosDialogBadge;
     private TextView tvSosDialogTitle;
     private TextView tvSosDialogNumber;
     private TextView tvSosDialogSubtitle;
     private TextView tvSosDialogLocation;
     private TextView tvSosDialogSensor;
-    private boolean lastObservedSosSent = false;
-    private boolean lastObservedSosDelivered = false;
 
     public SosAndSensorController(MainUiHost host) {
         this.host = host;
@@ -97,12 +96,20 @@ public class SosAndSensorController {
         return lightSensorHelper != null ? lightSensorHelper.getLastLux() : -1f;
     }
 
+    public boolean isLightDark() {
+        return lightSensorHelper != null && lightSensorHelper.isDark();
+    }
+
     private void onNewUserLocation(Location loc) {
+        ConvoyViewModel vm = host.getViewModel();
+        // Jangan timpa posisi/kecepatan/navigasi Simulasi Auto-Drive dengan GPS asli (mis. saat indoor)
+        if (vm.isSimulationMode() && host.getDemoEngine().isRunning() && host.getDemoEngine().isAutoDriveEnabled()) {
+            return;
+        }
         double lat = loc.getLatitude();
         double lng = loc.getLongitude();
         float speedKmh = Math.max(0f, loc.getSpeed() * 3.6f);
 
-        ConvoyViewModel vm = host.getViewModel();
         vm.setLastLocation(lat, lng);
         if (loc.hasAccuracy()) vm.setLastGpsAccuracyMeters(loc.getAccuracy());
         vm.setGpsWeak(loc.hasAccuracy() && loc.getAccuracy() > Constants.MAX_VALID_GPS_ACCURACY_METERS);
@@ -161,6 +168,10 @@ public class SosAndSensorController {
 
     public void onDestroy() {
         dismissSosDialogSafely();
+        if (activeAuxiliaryDialog != null && activeAuxiliaryDialog.isShowing()) {
+            activeAuxiliaryDialog.dismiss();
+        }
+        activeAuxiliaryDialog = null;
     }
 
     public void openSensorDashboardSheet() {
@@ -226,9 +237,12 @@ public class SosAndSensorController {
     public void notifyServiceRetryPendingSos() {
         if (host.getViewModel().getActiveRoomCode() == null || host.getViewModel().isSimulationMode()) return;
         if (!host.getPrefsManager().hasPendingSosForRoom(host.getViewModel().getActiveRoomCode())) return;
-        Intent svc = new Intent(host.getActivity(), ConvoyForegroundService.class);
-        svc.setAction(ConvoyForegroundService.ACTION_RETRY_PENDING_SOS);
-        host.getActivity().startService(svc);
+        if (ConvoyServiceBus.getActiveSession() == null) return;
+        try {
+            Intent svc = new Intent(host.getActivity(), ConvoyForegroundService.class);
+            svc.setAction(ConvoyForegroundService.ACTION_RETRY_PENDING_SOS);
+            host.getActivity().startService(svc);
+        } catch (IllegalStateException ignored) {}
     }
 
     public void revokeMySos() {
@@ -257,7 +271,7 @@ public class SosAndSensorController {
         applySosButtonVisual(state.sosSent);
 
         ConvoyViewModel vm = host.getViewModel();
-        if (state.sosSent && !lastObservedSosSent) {
+        if (state.sosSent && !vm.isLastObservedSosSent()) {
             vm.incrementSosIncidentCount();
             if (vm.isSimulationMode() && host.getDemoEngine().isRunning()) {
                 host.getDemoEngine().setAutoDriveEnabled(false);
@@ -273,16 +287,16 @@ public class SosAndSensorController {
             if (!host.getPrefsManager().getEmergencyContactPhone().isEmpty()) {
                 showEmergencyContactDispatchPrompt();
             }
-        } else if (state.sosSent && state.sosDelivered && !lastObservedSosDelivered && !vm.isSimulationMode()) {
+        } else if (state.sosSent && state.sosDelivered && !vm.isLastObservedSosDelivered() && !vm.isSimulationMode()) {
             host.showQuickNotice("SOS terkirim ke seluruh rombongan!", 2600L);
         }
-        lastObservedSosSent = state.sosSent;
-        lastObservedSosDelivered = state.sosDelivered;
+        vm.setLastObservedSosSent(state.sosSent);
+        vm.setLastObservedSosDelivered(state.sosDelivered);
     }
 
     public void resetSosObservedFlags() {
-        lastObservedSosSent = false;
-        lastObservedSosDelivered = false;
+        host.getViewModel().setLastObservedSosSent(false);
+        host.getViewModel().setLastObservedSosDelivered(false);
     }
 
     public void applySosButtonVisual(boolean isSafeMode) {
@@ -362,11 +376,19 @@ public class SosAndSensorController {
     public void dismissSosDialogSafely() {
         if (activeSosDialog != null && activeSosDialog.isShowing()) activeSosDialog.dismiss();
         activeSosDialog = null;
+        tvSosDialogBadge = null;
+        tvSosDialogTitle = null;
+        tvSosDialogNumber = null;
+        tvSosDialogSubtitle = null;
+        tvSosDialogLocation = null;
+        tvSosDialogSensor = null;
     }
 
     private void showFalseAlarmFeedbackDialog() {
+        if (host.isUiDestroyed()) return;
+        if (activeAuxiliaryDialog != null && activeAuxiliaryDialog.isShowing()) activeAuxiliaryDialog.dismiss();
         String[] reasons = {"HP terjatuh / terbentur", "Jalan berlubang parah", "Pengereman mendadak", "Lainnya"};
-        new MaterialAlertDialogBuilder(host.getActivity())
+        activeAuxiliaryDialog = new MaterialAlertDialogBuilder(host.getActivity())
                 .setTitle("Pemicu Alarm Palsu")
                 .setItems(reasons, (d, which) -> {
                     host.getPrefsManager().recordFalseAlarmFeedback();
@@ -378,9 +400,11 @@ public class SosAndSensorController {
     }
 
     private void showEmergencyContactDispatchPrompt() {
+        if (host.isUiDestroyed()) return;
+        if (activeAuxiliaryDialog != null && activeAuxiliaryDialog.isShowing()) activeAuxiliaryDialog.dismiss();
         String contactName = host.getPrefsManager().getEmergencyContactName();
         String label = contactName.isEmpty() ? host.getPrefsManager().getEmergencyContactPhone() : contactName;
-        new MaterialAlertDialogBuilder(host.getActivity())
+        activeAuxiliaryDialog = new MaterialAlertDialogBuilder(host.getActivity())
                 .setTitle("SOS Terkirim ke Rombongan")
                 .setMessage("Kirim koordinat lokasimu ke kontak darurat (" + label + ") atau telepon 112?")
                 .setPositiveButton("Kirim SMS Lokasi", (d, w) -> sendEmergencySmsIntent())

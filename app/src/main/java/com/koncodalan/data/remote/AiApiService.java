@@ -24,12 +24,6 @@ public interface AiApiService {
             @Body Map<String, Object> payload
     );
 
-    @POST("find-transit")
-    Call<AiResponse> findTransit(
-            @Nullable @Header("Authorization") String authorization,
-            @Body Map<String, Object> payload
-    );
-
     @POST("api/convoy-briefing")
     Call<JsonObject> requestConvoyBriefing(
             @Nullable @Header("Authorization") String authorization,

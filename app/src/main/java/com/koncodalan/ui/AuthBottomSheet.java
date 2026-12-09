@@ -33,6 +33,7 @@ public class AuthBottomSheet extends BottomSheetDialogFragment {
     private AuthSuccessListener listener;
     private GoogleSignInClient googleSignInClient;
     private FirebaseAuth firebaseAuth;
+    private View btnGoogleSignIn;
     private String customTitle;
     private String customSubtitle;
 
@@ -47,16 +48,23 @@ public class AuthBottomSheet extends BottomSheetDialogFragment {
 
     private final ActivityResultLauncher<Intent> signInLauncher =
             registerForActivityResult(new ActivityResultContracts.StartActivityForResult(), result -> {
-                if (result.getResultCode() == Activity.RESULT_OK && result.getData() != null) {
+                if (btnGoogleSignIn != null) btnGoogleSignIn.setEnabled(true);
+                if (result.getData() != null) {
                     Task<GoogleSignInAccount> task = GoogleSignIn.getSignedInAccountFromIntent(result.getData());
                     try {
                         GoogleSignInAccount account = task.getResult(ApiException.class);
                         if (account != null && account.getIdToken() != null) {
+                            if (btnGoogleSignIn != null) btnGoogleSignIn.setEnabled(false);
                             firebaseAuthWithGoogle(account.getIdToken());
                         }
                     } catch (ApiException e) {
-                        Toast.makeText(getContext(), "Login Google gagal: " + e.getStatusCode(), Toast.LENGTH_SHORT).show();
+                        // Status 12501 = dibatalkan pengguna; kode lain (mis. 7 jaringan, 10 SHA-1) tampilkan pesan
+                        if (e.getStatusCode() != 12501 && isAdded() && getContext() != null) {
+                            Toast.makeText(getContext(), "Login Google gagal (kode " + e.getStatusCode() + ")", Toast.LENGTH_SHORT).show();
+                        }
                     }
+                } else if (result.getResultCode() != Activity.RESULT_CANCELED && isAdded() && getContext() != null) {
+                    Toast.makeText(getContext(), "Login Google tidak mengembalikan data akun", Toast.LENGTH_SHORT).show();
                 }
             });
 
@@ -81,7 +89,9 @@ public class AuthBottomSheet extends BottomSheetDialogFragment {
                 .build();
         googleSignInClient = GoogleSignIn.getClient(requireActivity(), gso);
 
-        view.findViewById(R.id.btnGoogleSignIn).setOnClickListener(v -> {
+        btnGoogleSignIn = view.findViewById(R.id.btnGoogleSignIn);
+        btnGoogleSignIn.setOnClickListener(v -> {
+            btnGoogleSignIn.setEnabled(false);
             Intent signInIntent = googleSignInClient.getSignInIntent();
             signInLauncher.launch(signInIntent);
         });
@@ -99,6 +109,7 @@ public class AuthBottomSheet extends BottomSheetDialogFragment {
                     dismissAllowingStateLoss();
                 })
                 .addOnFailureListener(e -> {
+                    if (btnGoogleSignIn != null) btnGoogleSignIn.setEnabled(true);
                     if (!isAdded() || getContext() == null) return;
                     Toast.makeText(getContext(), "Auth error: " + e.getMessage(), Toast.LENGTH_SHORT).show();
                 });

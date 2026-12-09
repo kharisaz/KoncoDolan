@@ -33,17 +33,19 @@ public class AiCopilotBottomSheet extends BottomSheetDialogFragment {
     private AiResponse lastResponse;
     private String poiMetaText;
     private boolean isHost;
+    private boolean transitAlreadySubmitted;
 
     public void setListener(AiPromptListener listener) {
         this.listener = listener;
     }
 
     public void setLastExchange(@Nullable String lastPrompt, @Nullable AiResponse lastResponse,
-                                @Nullable String poiMetaText, boolean isHost) {
+                                @Nullable String poiMetaText, boolean isHost, boolean transitAlreadySubmitted) {
         this.lastPrompt = lastPrompt;
         this.lastResponse = lastResponse;
         this.poiMetaText = poiMetaText;
         this.isHost = isHost;
+        this.transitAlreadySubmitted = transitAlreadySubmitted;
     }
 
     @Nullable
@@ -120,11 +122,19 @@ public class AiCopilotBottomSheet extends BottomSheetDialogFragment {
                 tvPoiMeta.setText((poiMetaText != null && !poiMetaText.isEmpty())
                         ? poiMetaText : "Rekomendasi sejalur rute");
                 ivPoiIcon.setImageResource(iconForCategory(lastResponse.getCategory()));
-                btnPropose.setText(isHost ? "Tambahkan Titik Singgah" : "Ajukan Titik Singgah");
-                btnPropose.setOnClickListener(v -> {
-                    if (listener != null) listener.onProposeSuggestedTransit(lastResponse);
-                    dismiss();
-                });
+                if (transitAlreadySubmitted) {
+                    btnPropose.setEnabled(false);
+                    btnPropose.setAlpha(0.6f);
+                    btnPropose.setText(isHost ? "Sudah Ditambahkan ✓" : "Sudah Diajukan ✓");
+                } else {
+                    btnPropose.setEnabled(true);
+                    btnPropose.setAlpha(1f);
+                    btnPropose.setText(isHost ? "Tambahkan Titik Singgah" : "Ajukan Titik Singgah");
+                    btnPropose.setOnClickListener(v -> {
+                        if (listener != null) listener.onProposeSuggestedTransit(lastResponse);
+                        dismiss();
+                    });
+                }
             } else {
                 cardPoi.setVisibility(View.GONE);
                 btnPropose.setVisibility(View.GONE);

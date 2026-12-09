@@ -62,7 +62,7 @@ public class SearchAndNavigationController {
                         @Override
                         public void onPlacesFound(List<PlaceResult> places) {
                             host.getViewModel().setSearchLoading(false);
-                            if (host.isUiDestroyed()) return;
+                            if (host.isUiDestroyed() || host.getViewModel().getActiveRoomCode() != null) return;
                             if (!places.isEmpty()) host.getPrefsManager().addRecentPlace(places.get(0));
                             presentPlacePreview(places, false);
                         }
@@ -128,7 +128,9 @@ public class SearchAndNavigationController {
                         new RouteManager.PlaceListCallback() {
                             @Override
                             public void onPlacesFound(List<PlaceResult> places) {
-                                if (host.isUiDestroyed()) return;
+                                if (host.isUiDestroyed()
+                                        || host.getViewModel().getActiveRoomCode() != null
+                                        || !binding.etSearchDestination.hasFocus()) return;
                                 renderSearchSuggestionRows(places, host.getActivity().getString(R.string.search_suggestions_header), q);
                             }
 
@@ -240,7 +242,7 @@ public class SearchAndNavigationController {
                     @Override
                     public void onPlacesFound(List<PlaceResult> places) {
                         host.getViewModel().setSearchLoading(false);
-                        if (host.isUiDestroyed()) return;
+                        if (host.isUiDestroyed() || host.getViewModel().getActiveRoomCode() != null) return;
                         if (firstDelivery[0]
                                 || host.getViewModel().getCurrentUiMode() == ConvoyViewModel.BottomUiMode.PLACE_PREVIEW) {
                             firstDelivery[0] = false;
@@ -270,7 +272,7 @@ public class SearchAndNavigationController {
                     @Override
                     public void onPlacesFound(List<PlaceResult> places) {
                         vm.setSearchLoading(false);
-                        if (host.isUiDestroyed()) return;
+                        if (host.isUiDestroyed() || vm.getActiveRoomCode() != null) return;
                         presentPlacePreview(places, false);
                     }
 
@@ -282,7 +284,7 @@ public class SearchAndNavigationController {
     }
 
     public void presentPlacePreview(List<PlaceResult> places, boolean spreadOnMap) {
-        if (places == null || places.isEmpty()) return;
+        if (places == null || places.isEmpty() || host.getViewModel().getActiveRoomCode() != null) return;
         host.getMapHelper().clearActiveRoute();
         host.getMapHelper().clearPreviewPin();
         host.getViewModel().showPlacePreview(places);
@@ -416,7 +418,7 @@ public class SearchAndNavigationController {
             public void onRouteReady(List<GeoPoint> routePoints, double distanceKm,
                                      double durationMin, String nextTurn) {
                 vm.setSearchLoading(false);
-                if (host.isUiDestroyed()) return;
+                if (host.isUiDestroyed() || vm.getActiveRoomCode() != null) return;
                 vm.setLastRouteMetrics(distanceKm, durationMin, routePoints);
                 vm.setNextTurnInstruction(nextTurn);
                 host.getMapHelper().drawRoute(routePoints);
@@ -424,8 +426,10 @@ public class SearchAndNavigationController {
 
                 long etaMin = Math.max(1L, Math.round(durationMin));
                 long motorEta = Math.max(1L, Math.round(durationMin * 0.85));
+                boolean useMotor = routePreviewMotorSelected && binding.cardRouteMotor != null;
+                long activeEta = useMotor ? motorEta : etaMin;
                 binding.tvRoutePreviewEta.setText(String.format(Locale.getDefault(),
-                        "%d mnt (%.1f km)", etaMin, distanceKm));
+                        "%d mnt (%.1f km)", activeEta, distanceKm));
                 binding.tvRoutePreviewDest.setText(p.getName());
                 binding.tvRoutePreviewVehicleSplit.setText(String.format(Locale.getDefault(),
                         "Estimasi: Motor ±%d mnt  •  Mobil ±%d mnt", motorEta, etaMin));
@@ -435,6 +439,7 @@ public class SearchAndNavigationController {
                 if (binding.tvRouteMobilEta != null) {
                     binding.tvRouteMobilEta.setText(etaMin + " mnt");
                 }
+                selectRouteVehicle(routePreviewMotorSelected);
                 vm.setUiMode(ConvoyViewModel.BottomUiMode.ROUTE_PREVIEW);
             }
 
@@ -463,13 +468,22 @@ public class SearchAndNavigationController {
             binding.tvRouteMobilEta.setTextColor(ContextCompat.getColor(ctx,
                     motor ? R.color.text_primary : R.color.primary));
         }
+        ConvoyViewModel vm = host.getViewModel();
+        if (vm.getLastRouteDurationMin() > 0) {
+            boolean useMotor = motor && binding.cardRouteMotor != null;
+            long activeEta = Math.max(1L, Math.round(
+                    useMotor ? vm.getLastRouteDurationMin() * 0.85 : vm.getLastRouteDurationMin()));
+            binding.tvRoutePreviewEta.setText(String.format(Locale.getDefault(),
+                    "%d mnt (%.1f km)", activeEta, vm.getLastRouteDistanceKm()));
+        }
     }
 
     public void startSoloNavigation() {
         ConvoyViewModel vm = host.getViewModel();
         ActivityMainBinding binding = host.getBinding();
         double rawDur = vm.getLastRouteDurationMin();
-        long etaMin = Math.max(1L, Math.round(routePreviewMotorSelected ? rawDur * 0.85 : rawDur));
+        boolean useMotor = routePreviewMotorSelected && binding.cardRouteMotor != null;
+        long etaMin = Math.max(1L, Math.round(useMotor ? rawDur * 0.85 : rawDur));
         java.text.SimpleDateFormat hhmm = new java.text.SimpleDateFormat("HH.mm", Locale.getDefault());
         String arrivalClock = hhmm.format(new java.util.Date(System.currentTimeMillis() + etaMin * 60_000L));
 
@@ -783,6 +797,10 @@ public class SearchAndNavigationController {
     }
 
     private void hideSearchSuggestionsAndKeyboard() {
+        if (pendingAutocompleteRunnable != null) {
+            host.getMainHandler().removeCallbacks(pendingAutocompleteRunnable);
+            pendingAutocompleteRunnable = null;
+        }
         ActivityMainBinding binding = host.getBinding();
         binding.cardSearchSuggestions.setVisibility(View.GONE);
         binding.etSearchDestination.clearFocus();

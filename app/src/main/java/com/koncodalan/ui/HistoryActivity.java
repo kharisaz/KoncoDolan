@@ -106,6 +106,7 @@ public class HistoryActivity extends AppCompatActivity {
                 .setPositiveButton("Hapus", (d, w) -> AppDatabase.databaseWriteExecutor.execute(() -> {
                     AppDatabase.getInstance(this).tripHistoryDao().deleteAll();
                     runOnUiThread(() -> {
+                        if (isFinishing() || isDestroyed()) return;
                         Toast.makeText(this, "Riwayat perjalanan dihapus", Toast.LENGTH_SHORT).show();
                         loadTrips();
                     });

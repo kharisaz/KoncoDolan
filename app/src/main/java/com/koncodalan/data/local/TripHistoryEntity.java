@@ -7,7 +7,7 @@ import androidx.room.PrimaryKey;
 public class TripHistoryEntity {
 
     @PrimaryKey(autoGenerate = true)
-    public int id;
+    public volatile int id;
 
     public String roomCode;
     public String destinationName;

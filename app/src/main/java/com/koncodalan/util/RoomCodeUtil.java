@@ -2,6 +2,7 @@ package com.koncodalan.util;
 
 import java.security.SecureRandom;
 import java.util.Locale;
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 public final class RoomCodeUtil {
@@ -11,6 +12,9 @@ public final class RoomCodeUtil {
     private static final int CODE_LENGTH = 6;
     private static final SecureRandom SECURE_RANDOM = new SecureRandom();
     private static final Pattern VALID_CODE_PATTERN = Pattern.compile("^[A-Z0-9]{6}$");
+    private static final Pattern INVITE_URL_CODE_PATTERN = Pattern.compile("(?i)(?:[?&]code=|/join/)([A-Z0-9]{6})\\b");
+    private static final Pattern INVITE_LABEL_CODE_PATTERN = Pattern.compile("(?i)kode\\s*room\\s*[:\\-]?\\s*([A-Z0-9]{6})\\b");
+    private static final Pattern STANDALONE_CODE_PATTERN = Pattern.compile("\\b([A-Z0-9]{6})\\b");
 
     private RoomCodeUtil() {}
 
@@ -31,6 +35,41 @@ public final class RoomCodeUtil {
     public static boolean isValid(String rawCode) {
         String normalized = normalize(rawCode);
         return VALID_CODE_PATTERN.matcher(normalized).matches();
+    }
+
+    /**
+     * Ekstrak kode room 6 karakter dari clipboard yang bisa berisi kode mentah,
+     * URL undangan (https://koncodalan.app/join?code=KNC482), atau teks undangan lengkap.
+     */
+    public static String extractInviteCode(String rawClipboard) {
+        if (rawClipboard == null) return "";
+        String trimmed = rawClipboard.trim();
+        if (trimmed.isEmpty()) return "";
+
+        Matcher urlMatcher = INVITE_URL_CODE_PATTERN.matcher(trimmed);
+        if (urlMatcher.find() && urlMatcher.group(1) != null) {
+            return urlMatcher.group(1).toUpperCase(Locale.US);
+        }
+        Matcher labelMatcher = INVITE_LABEL_CODE_PATTERN.matcher(trimmed);
+        if (labelMatcher.find() && labelMatcher.group(1) != null) {
+            return labelMatcher.group(1).toUpperCase(Locale.US);
+        }
+        String norm = normalize(trimmed);
+        if (VALID_CODE_PATTERN.matcher(norm).matches()) {
+            return norm;
+        }
+        // Cari token 6 karakter yang mengandung minimal 1 angka (pola kode room)
+        Matcher tokenMatcher = STANDALONE_CODE_PATTERN.matcher(trimmed.toUpperCase(Locale.US));
+        String firstToken = "";
+        while (tokenMatcher.find()) {
+            String candidate = tokenMatcher.group(1);
+            if (candidate == null) continue;
+            if (firstToken.isEmpty()) firstToken = candidate;
+            if (candidate.matches(".*\\d.*")) {
+                return candidate;
+            }
+        }
+        return firstToken;
     }
 
     /**

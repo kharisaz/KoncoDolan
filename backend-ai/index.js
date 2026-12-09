@@ -27,6 +27,7 @@ const ALLOWED_ORIGINS = (process.env.ALLOWED_ORIGINS || "")
 const MAX_PROMPT_LENGTH = 500;
 const MAX_CONTEXT_LENGTH = 2000;
 const VALID_ACTIONS = new Set(["NONE", "SUGGEST_TRANSIT", "ALERT_GROUP"]);
+const VALID_HAZARD_CATEGORIES = new Set(["MACET", "LUBANG", "HUJAN", "BAHAYA"]);
 
 const ai = process.env.GEMINI_API_KEY
   ? new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY })
@@ -52,6 +53,7 @@ const GOOGLE_CERTS_URL =
 let cachedCerts = null;
 let cachedCertsExpiresAt = 0;
 let lastCertFetchAt = 0;
+let inFlightCertFetch = null;
 const parsedKeyCache = new Map();
 const CERT_REFRESH_MIN_INTERVAL_MS = 60_000;
 
@@ -90,9 +92,25 @@ export function sanitizeInput(value, maxLen) {
   if (typeof value !== "string") return "";
   return value
     .replace(/[\u0000-\u001F\u007F]/g, " ")
-    .replace(/<\/?(?:rider_message|convoy_context|system)[^>]*>/gi, "")
+    .replace(/<\/?(?:rider_message|convoy_context|briefing_data|trip_data|system)[^>]*>/gi, "")
     .trim()
     .slice(0, maxLen);
+}
+
+export function sanitizeMultilineInput(value, maxLen) {
+  if (typeof value !== "string") return "";
+  return value
+    .replace(/\r\n?/g, "\n")
+    .replace(/[\u0000-\u0009\u000B-\u001F\u007F]/g, " ")
+    .replace(/<\/?(?:rider_message|convoy_context|briefing_data|trip_data|system)[^>]*>/gi, "")
+    .trim()
+    .slice(0, maxLen);
+}
+
+function parseFiniteNumber(value, fallback) {
+  if (value === undefined || value === null || value === "") return fallback;
+  const n = Number(value);
+  return Number.isFinite(n) ? n : fallback;
 }
 
 export function parseGeminiResponse(rawText) {
@@ -113,10 +131,13 @@ export function parseGeminiResponse(rawText) {
       const actionType = VALID_ACTIONS.has(parsed.action_type)
         ? parsed.action_type
         : "NONE";
-      const category =
+      let category =
         typeof parsed.category === "string"
           ? parsed.category.trim().toUpperCase()
           : "";
+      if (actionType === "ALERT_GROUP" && !VALID_HAZARD_CATEGORIES.has(category)) {
+        category = "BAHAYA";
+      }
       const replyText =
         typeof parsed.reply_text === "string" && parsed.reply_text.trim()
           ? parsed.reply_text.trim().slice(0, 500)
@@ -142,19 +163,30 @@ async function fetchGooglePublicCerts(forceRefresh = false) {
   if (forceRefresh && now - lastCertFetchAt < CERT_REFRESH_MIN_INTERVAL_MS && cachedCerts) {
     return cachedCerts;
   }
-  const res = await fetch(GOOGLE_CERTS_URL, { signal: AbortSignal.timeout(5000) });
-  if (!res.ok) {
-    throw new Error(`Gagal memuat sertifikat Firebase (${res.status})`);
+  if (inFlightCertFetch) {
+    return inFlightCertFetch;
   }
-  const certs = await res.json();
-  const cacheControl = res.headers.get("cache-control") || "";
-  const maxAgeMatch = cacheControl.match(/max-age=(\d+)/);
-  const maxAgeSec = maxAgeMatch ? Number(maxAgeMatch[1]) : 3600;
-  cachedCerts = certs;
-  cachedCertsExpiresAt = now + maxAgeSec * 1000;
-  lastCertFetchAt = now;
-  parsedKeyCache.clear();
-  return certs;
+  inFlightCertFetch = (async () => {
+    const res = await fetch(GOOGLE_CERTS_URL, { signal: AbortSignal.timeout(5000) });
+    if (!res.ok) {
+      throw new Error(`Gagal memuat sertifikat Firebase (${res.status})`);
+    }
+    const certs = await res.json();
+    const cacheControl = res.headers.get("cache-control") || "";
+    const maxAgeMatch = cacheControl.match(/max-age=(\d+)/);
+    const maxAgeSec = maxAgeMatch ? Number(maxAgeMatch[1]) : 3600;
+    const fetchedAt = Date.now();
+    cachedCerts = certs;
+    cachedCertsExpiresAt = fetchedAt + maxAgeSec * 1000;
+    lastCertFetchAt = fetchedAt;
+    parsedKeyCache.clear();
+    return certs;
+  })();
+  try {
+    return await inFlightCertFetch;
+  } finally {
+    inFlightCertFetch = null;
+  }
 }
 
 async function resolveFirebasePublicKey(header) {
@@ -163,11 +195,11 @@ async function resolveFirebasePublicKey(header) {
     throw new Error("Header kid token tidak ditemukan");
   }
   let certs = await fetchGooglePublicCerts(false);
-  if (!certs[kid]) {
+  if (!Object.hasOwn(certs, kid)) {
     // Rotasi kunci Google: muat ulang sertifikat maksimal 1x per menit
     certs = await fetchGooglePublicCerts(true);
   }
-  const certPem = certs[kid];
+  const certPem = Object.hasOwn(certs, kid) ? certs[kid] : null;
   if (!certPem) {
     throw new Error("Kunci tanda tangan token tidak dikenali");
   }
@@ -242,13 +274,11 @@ export function createInMemoryRateLimitStore({ windowMs = RATE_LIMIT_WINDOW_MS }
         };
       }
       timestamps.push(now);
+      hits.delete(key);
       hits.set(key, timestamps);
       if (hits.size > 5000) {
-        for (const [k, list] of hits.entries()) {
-          if (!list.length || now - list[list.length - 1] >= activeWindowMs) {
-            hits.delete(k);
-          }
-        }
+        const oldestKey = hits.keys().next().value;
+        if (oldestKey !== undefined) hits.delete(oldestKey);
       }
       return {
         allowed: true,
@@ -267,28 +297,33 @@ export function createRateLimiter({
   const activeStore = store || createInMemoryRateLimitStore({ windowMs });
 
   return async function rateLimiter(req, res, next) {
-    const now = Date.now();
-    const key = req.user?.uid || req.ip || req.socket?.remoteAddress || "unknown";
-    const result = await activeStore.consume(key, windowMs, maxRequests);
+    try {
+      const now = Date.now();
+      const key = req.user?.uid || req.ip || req.socket?.remoteAddress || "unknown";
+      const result = await activeStore.consume(key, windowMs, maxRequests);
 
-    res.setHeader("X-RateLimit-Limit", String(maxRequests));
-    res.setHeader("X-RateLimit-Remaining", String(result.remaining));
-    res.setHeader("X-RateLimit-Reset", String(Math.ceil(result.resetAtMs / 1000)));
+      res.setHeader("X-RateLimit-Limit", String(maxRequests));
+      res.setHeader("X-RateLimit-Remaining", String(result.remaining));
+      res.setHeader("X-RateLimit-Reset", String(Math.ceil(result.resetAtMs / 1000)));
 
-    if (!result.allowed) {
-      const retryAfterSec = Math.max(1, Math.ceil((result.resetAtMs - now) / 1000));
-      res.setHeader("Retry-After", String(retryAfterSec));
-      return res.status(429).json({
-        reply_text: "Terlalu banyak permintaan ke Co-Pilot. Tunggu sebentar lalu coba lagi.",
-        action_type: "NONE",
-        suggested_name: "",
-        suggested_lat: 0.0,
-        suggested_lng: 0.0,
-        category: "",
-      });
+      if (!result.allowed) {
+        const retryAfterSec = Math.max(1, Math.ceil((result.resetAtMs - now) / 1000));
+        res.setHeader("Retry-After", String(retryAfterSec));
+        return res.status(429).json({
+          reply_text: "Terlalu banyak permintaan ke Co-Pilot. Tunggu sebentar lalu coba lagi.",
+          action_type: "NONE",
+          suggested_name: "",
+          suggested_lat: 0.0,
+          suggested_lng: 0.0,
+          category: "",
+        });
+      }
+
+      return next();
+    } catch (err) {
+      console.error("Rate limiter store error:", err.message);
+      return res.status(503).json({ error: "Layanan sementara sibuk, coba lagi sesaat." });
     }
-
-    next();
   };
 }
 
@@ -681,7 +716,7 @@ export function parseDebriefJson(rawText, fallback) {
       cohesion_note: sanitizeInput(String(obj.cohesion_note || fallback.cohesion_note), 180),
       safety_note: sanitizeInput(String(obj.safety_note || fallback.safety_note), 180),
       role_tip: sanitizeInput(String(obj.role_tip || fallback.role_tip), 180),
-      share_text: sanitizeInput(String(obj.share_text || fallback.share_text), 500),
+      share_text: sanitizeMultilineInput(String(obj.share_text || fallback.share_text), 500),
     };
   } catch {
     return fallback;
@@ -731,9 +766,14 @@ export function createApp(options = {}) {
   const app = express();
   app.set("trust proxy", 1);
 
+  const allowedOrigins = Array.isArray(options.allowedOrigins)
+    ? options.allowedOrigins
+    : ALLOWED_ORIGINS;
+
   const corsOptions = {
     origin(origin, callback) {
-      if (!origin || ALLOWED_ORIGINS.length === 0 || ALLOWED_ORIGINS.includes(origin)) {
+      // Klien mobile native tidak mengirim header Origin; browser harus terdaftar eksplisit di ALLOWED_ORIGINS.
+      if (!origin || allowedOrigins.includes(origin)) {
         return callback(null, true);
       }
       return callback(new Error("Origin tidak diizinkan oleh CORS"));
@@ -743,6 +783,12 @@ export function createApp(options = {}) {
   app.use(cors(corsOptions));
   app.use(express.json({ limit: "32kb" }));
 
+  const preAuthRateLimiter =
+    options.preAuthRateLimiter ||
+    createRateLimiter({
+      maxRequests: Math.max(60, RATE_LIMIT_MAX * 2),
+      windowMs: RATE_LIMIT_WINDOW_MS,
+    });
   const authMiddleware = options.authMiddleware || createAuthMiddleware();
   const rateLimiter = options.rateLimiter || createRateLimiter();
   const poiLookup = options.queryOverpassNearest || queryOverpassNearest;
@@ -930,7 +976,12 @@ export function createApp(options = {}) {
 
     let weatherSummary = "";
     if (isValidCoord(destLat, destLng)) {
-      weatherSummary = await weatherLookup(destLat, destLng);
+      try {
+        weatherSummary = (await weatherLookup(destLat, destLng)) || "";
+      } catch (err) {
+        console.warn("weatherLookup error:", err.message);
+        weatherSummary = "";
+      }
     }
 
     const fallback = buildFallbackBriefing({
@@ -974,9 +1025,9 @@ export function createApp(options = {}) {
     const durationMin = Math.max(1, Number(raw.duration_min) || 1);
     const avgSpeed = Math.max(0, Number(raw.avg_speed_kmh) || 0);
     const maxSpeed = Math.max(0, Number(raw.max_speed_kmh) || 0);
-    const paceScore = Math.max(0, Math.min(100, Math.round(Number(raw.pace_score) || 80)));
-    const cohesionScore = Math.max(0, Math.min(100, Math.round(Number(raw.cohesion_score) || 85)));
-    const safetyScore = Math.max(0, Math.min(100, Math.round(Number(raw.safety_score) || 90)));
+    const paceScore = Math.max(0, Math.min(100, Math.round(parseFiniteNumber(raw.pace_score, 80))));
+    const cohesionScore = Math.max(0, Math.min(100, Math.round(parseFiniteNumber(raw.cohesion_score, 85))));
+    const safetyScore = Math.max(0, Math.min(100, Math.round(parseFiniteNumber(raw.safety_score, 90))));
     const stopsSummary = sanitizeInput(String(raw.stops_summary || "-"), 200);
     const incidentsSummary = sanitizeInput(String(raw.incidents_summary || "Tidak ada kendala"), 240);
 
@@ -1018,12 +1069,12 @@ export function createApp(options = {}) {
     }
   }
 
-  app.post("/ask-copilot", authMiddleware, rateLimiter, handleVoiceDispatch);
-  app.post("/api/voice-dispatch", authMiddleware, rateLimiter, handleVoiceDispatch);
-  app.post("/find-transit", authMiddleware, rateLimiter, handleFindTransit);
-  app.post("/api/transit/recommend", authMiddleware, rateLimiter, handleFindTransit);
-  app.post("/api/convoy-briefing", authMiddleware, rateLimiter, handleConvoyBriefing);
-  app.post("/api/trip-debrief", authMiddleware, rateLimiter, handleTripDebrief);
+  app.post("/ask-copilot", preAuthRateLimiter, authMiddleware, rateLimiter, handleVoiceDispatch);
+  app.post("/api/voice-dispatch", preAuthRateLimiter, authMiddleware, rateLimiter, handleVoiceDispatch);
+  app.post("/find-transit", preAuthRateLimiter, authMiddleware, rateLimiter, handleFindTransit);
+  app.post("/api/transit/recommend", preAuthRateLimiter, authMiddleware, rateLimiter, handleFindTransit);
+  app.post("/api/convoy-briefing", preAuthRateLimiter, authMiddleware, rateLimiter, handleConvoyBriefing);
+  app.post("/api/trip-debrief", preAuthRateLimiter, authMiddleware, rateLimiter, handleTripDebrief);
 
   app.use((err, _req, res, _next) => {
     if (err && err.message && err.message.includes("CORS")) {
