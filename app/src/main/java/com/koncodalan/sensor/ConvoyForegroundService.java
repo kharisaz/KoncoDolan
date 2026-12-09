@@ -16,6 +16,7 @@ import android.os.Build;
 import android.os.CountDownTimer;
 import android.os.IBinder;
 import android.os.Looper;
+import android.os.PowerManager;
 import android.os.VibrationEffect;
 import android.os.Vibrator;
 import androidx.annotation.NonNull;
@@ -47,13 +48,17 @@ public class ConvoyForegroundService extends Service {
     public static final String EXTRA_ROOM_CODE = "extra_room_code";
     public static final String EXTRA_UID = "extra_uid";
     public static final String EXTRA_USER_NAME = "extra_user_name";
+    public static final String EXTRA_IS_HOST = "extra_is_host";
     public static final String EXTRA_SIMULATION = "extra_simulation";
     public static final String EXTRA_SOS_SOURCE = "extra_sos_source";
 
     public static final String ACTION_START = "com.koncodalan.action.START_CONVOY";
     public static final String ACTION_TRIGGER_SOS = "com.koncodalan.action.TRIGGER_SOS";
+    public static final String ACTION_DISPATCH_SOS_NOW = "com.koncodalan.action.DISPATCH_SOS_NOW";
     public static final String ACTION_CANCEL_SOS = "com.koncodalan.action.CANCEL_SOS";
     public static final String ACTION_REVOKE_SOS = "com.koncodalan.action.REVOKE_SOS";
+    public static final String ACTION_RELOAD_CALIBRATION = "com.koncodalan.action.RELOAD_CALIBRATION";
+    public static final String ACTION_RETRY_PENDING_SOS = "com.koncodalan.action.RETRY_PENDING_SOS";
     public static final String ACTION_STOP = "com.koncodalan.action.STOP_CONVOY";
 
     public static volatile float latestCompassAzimuth = 0f;
@@ -93,6 +98,7 @@ public class ConvoyForegroundService extends Service {
     private CountDownTimer sosTimer;
     private Vibrator activeVibrator;
     private Ringtone activeAlarmRingtone;
+    private PowerManager.WakeLock sensorWakeLock;
     private String activeSosSource = Constants.SOS_SOURCE_CRASH;
 
     @Override
@@ -121,14 +127,29 @@ public class ConvoyForegroundService extends Service {
         String action = intent.getAction();
         if (ACTION_STOP.equals(action)) {
             cancelSosInternal();
+            releaseWakeLock();
             ConvoyServiceBus.reset();
             stopForeground(STOP_FOREGROUND_REMOVE);
             stopSelf();
             return START_NOT_STICKY;
         }
         if (ACTION_TRIGGER_SOS.equals(action)) {
-            String src = intent.getStringExtra(EXTRA_SOS_SOURCE);
-            startSosCountdown(src != null ? src : Constants.SOS_SOURCE_MANUAL);
+            if (roomCode != null) {
+                String src = intent.getStringExtra(EXTRA_SOS_SOURCE);
+                startSosCountdown(src != null ? src : Constants.SOS_SOURCE_MANUAL);
+            }
+            return START_REDELIVER_INTENT;
+        }
+        if (ACTION_DISPATCH_SOS_NOW.equals(action)) {
+            if (sosTimer != null) {
+                sosTimer.cancel();
+                sosTimer = null;
+            }
+            stopAlarmFeedback();
+            dismissSosNotification();
+            if (roomCode != null) {
+                dispatchSosNow();
+            }
             return START_REDELIVER_INTENT;
         }
         if (ACTION_CANCEL_SOS.equals(action)) {
@@ -139,10 +160,21 @@ public class ConvoyForegroundService extends Service {
             revokeSosInternal();
             return START_REDELIVER_INTENT;
         }
+        if (ACTION_RELOAD_CALIBRATION.equals(action)) {
+            if (crashDetector != null && prefsManager != null) {
+                crashDetector.applyFalseAlarmCalibration(prefsManager.getFalseAlarmCount());
+            }
+            return START_REDELIVER_INTENT;
+        }
+        if (ACTION_RETRY_PENDING_SOS.equals(action)) {
+            retryPendingSosIfNeeded();
+            return START_REDELIVER_INTENT;
+        }
 
         String newRoom = intent.getStringExtra(EXTRA_ROOM_CODE);
         String newUid = intent.getStringExtra(EXTRA_UID);
         String newName = intent.getStringExtra(EXTRA_USER_NAME);
+        boolean newHost = intent.getBooleanExtra(EXTRA_IS_HOST, false);
         boolean newSim = intent.getBooleanExtra(EXTRA_SIMULATION, false);
 
         if (newRoom == null || newUid == null) {
@@ -160,11 +192,38 @@ public class ConvoyForegroundService extends Service {
             resetSessionMetrics();
         }
 
+        ConvoyServiceBus.setActiveSession(new ConvoyServiceBus.ActiveSession(newRoom, newHost, newSim));
         startForeground(NOTIF_TRACKING_ID, buildTrackingNotification());
+        acquireWakeLock();
         startLocationUpdates(MOVING_INTERVAL_MS);
         crashDetector.applyFalseAlarmCalibration(prefsManager.getFalseAlarmCount());
         crashDetector.start();
         return START_REDELIVER_INTENT;
+    }
+
+    private void acquireWakeLock() {
+        try {
+            if (sensorWakeLock == null) {
+                PowerManager pm = (PowerManager) getSystemService(POWER_SERVICE);
+                if (pm != null) {
+                    sensorWakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK,
+                            "KoncoDalan::ConvoySensorLock");
+                    sensorWakeLock.setReferenceCounted(false);
+                }
+            }
+            if (sensorWakeLock != null && !sensorWakeLock.isHeld()) {
+                // Timeout aman 4 jam agar accelerometer & GPS tetap aktif saat layar mati lama
+                sensorWakeLock.acquire(4L * 60L * 60L * 1000L);
+            }
+        } catch (Exception ignored) {}
+    }
+
+    private void releaseWakeLock() {
+        try {
+            if (sensorWakeLock != null && sensorWakeLock.isHeld()) {
+                sensorWakeLock.release();
+            }
+        } catch (Exception ignored) {}
     }
 
     private void resetSessionMetrics() {
@@ -314,17 +373,44 @@ public class ConvoyForegroundService extends Service {
 
     private void dispatchSosNow() {
         myCurrentStatus = Constants.STATUS_SOS;
-        ConvoyServiceBus.postSosState(new ConvoyServiceBus.SosState(false, true, 0, activeSosSource));
+        // Jujur soal status pengiriman: di mode nyata, sosDelivered = false sampai server RTDB mengonfirmasi
+        ConvoyServiceBus.postSosState(new ConvoyServiceBus.SosState(
+                false, true, isSimulation, 0, activeSosSource));
 
         if (!isSimulation && roomCode != null && uid != null) {
             double lat = Double.isNaN(lastLat) ? prefsManager.getLastLat() : lastLat;
             double lng = Double.isNaN(lastLng) ? prefsManager.getLastLng() : lastLng;
-            roomManager.updateMemberLocation(roomCode, uid, lat, lng, 0f, latestCompassAzimuth, Constants.STATUS_SOS);
-            String msg = Constants.SOS_SOURCE_CRASH.equals(activeSosSource)
-                    ? (userName + " terdeteksi mengalami benturan keras dan membutuhkan bantuan segera!")
-                    : (userName + " menekan tombol darurat SOS dan membutuhkan bantuan segera!");
-            roomManager.sendBroadcast(roomCode, "DARURAT SOS", msg);
+            final String src = activeSosSource;
+            // Simpan antrean SOS lokal agar tetap terkirim otomatis saat sinyal pulih dari blank spot
+            prefsManager.savePendingSos(roomCode, lat, lng, src);
+            dispatchSosPayloadToServer(lat, lng, src);
         }
+    }
+
+    private void retryPendingSosIfNeeded() {
+        if (isSimulation || roomCode == null || uid == null || prefsManager == null) return;
+        if (!prefsManager.hasPendingSosForRoom(roomCode)) return;
+        double lat = Double.isNaN(lastLat) ? prefsManager.getPendingSosLat() : lastLat;
+        double lng = Double.isNaN(lastLng) ? prefsManager.getPendingSosLng() : lastLng;
+        String src = prefsManager.getPendingSosSource();
+        myCurrentStatus = Constants.STATUS_SOS;
+        dispatchSosPayloadToServer(lat, lng, src);
+    }
+
+    private void dispatchSosPayloadToServer(double lat, double lng, String src) {
+        roomManager.updateMemberLocationWithCallback(
+                roomCode, uid, lat, lng, 0f, latestCompassAzimuth, Constants.STATUS_SOS,
+                () -> {
+                    prefsManager.clearPendingSos();
+                    if (Constants.STATUS_SOS.equals(myCurrentStatus)) {
+                        ConvoyServiceBus.postSosState(new ConvoyServiceBus.SosState(
+                                false, true, true, 0, src));
+                    }
+                });
+        String msg = Constants.SOS_SOURCE_CRASH.equals(src)
+                ? (userName + " terdeteksi mengalami benturan keras dan membutuhkan bantuan segera!")
+                : (userName + " menekan tombol darurat SOS dan membutuhkan bantuan segera!");
+        roomManager.sendBroadcast(roomCode, "DARURAT SOS", msg);
     }
 
     private void cancelSosInternal() {
@@ -340,6 +426,7 @@ public class ConvoyForegroundService extends Service {
 
     private void revokeSosInternal() {
         cancelSosInternal();
+        if (prefsManager != null) prefsManager.clearPendingSos();
         myCurrentStatus = Constants.STATUS_OK;
         ConvoyServiceBus.postSosState(new ConvoyServiceBus.SosState(false, false, 0, ""));
         if (!isSimulation && roomCode != null && uid != null) {
@@ -461,6 +548,8 @@ public class ConvoyForegroundService extends Service {
     @Override
     public void onDestroy() {
         super.onDestroy();
+        releaseWakeLock();
+        ConvoyServiceBus.setActiveSession(null);
         if (sosTimer != null) {
             sosTimer.cancel();
             sosTimer = null;

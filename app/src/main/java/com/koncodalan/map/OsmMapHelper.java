@@ -10,6 +10,7 @@ import android.graphics.Path;
 import android.graphics.RectF;
 import android.graphics.drawable.BitmapDrawable;
 import android.graphics.drawable.Drawable;
+import com.koncodalan.data.remote.FirebaseRoomManager;
 import com.koncodalan.model.Hazard;
 import com.koncodalan.model.Member;
 import com.koncodalan.model.PlaceResult;
@@ -29,7 +30,10 @@ import java.util.Map;
 import java.util.Set;
 import org.osmdroid.config.Configuration;
 import org.osmdroid.events.MapEventsReceiver;
+import org.osmdroid.tileprovider.cachemanager.CacheManager;
 import org.osmdroid.tileprovider.tilesource.TileSourceFactory;
+import org.osmdroid.tileprovider.tilesource.TileSourcePolicy;
+import org.osmdroid.tileprovider.tilesource.XYTileSource;
 import org.osmdroid.util.BoundingBox;
 import org.osmdroid.util.GeoPoint;
 import org.osmdroid.views.CustomZoomButtonsController;
@@ -52,6 +56,10 @@ public class OsmMapHelper {
 
     public interface MapLongPressListener {
         void onMapLongPressed(double lat, double lng);
+    }
+
+    public interface OfflineCacheCallback {
+        void onCacheFinished(boolean success);
     }
 
     private final Context context;
@@ -85,7 +93,19 @@ public class OsmMapHelper {
         this.context = context;
         this.mapView = mapView;
         Configuration.getInstance().setUserAgentValue(Constants.NOMINATIM_USER_AGENT);
-        mapView.setTileSource(TileSourceFactory.MAPNIK);
+        Configuration.getInstance().setTileFileSystemCacheMaxBytes(80L * 1024L * 1024L);
+        Configuration.getInstance().setTileFileSystemCacheTrimBytes(64L * 1024L * 1024L);
+        if (Constants.OSM_TILE_URL != null && !Constants.OSM_TILE_URL.trim().isEmpty()) {
+            XYTileSource customSource = new XYTileSource(
+                    "KoncoDalanCustomTiles",
+                    4, 19, 256, ".png",
+                    new String[]{Constants.OSM_TILE_URL.trim()},
+                    "© OpenStreetMap contributors",
+                    new TileSourcePolicy(2, TileSourcePolicy.FLAG_NO_PREVENTIVE));
+            mapView.setTileSource(customSource);
+        } else {
+            mapView.setTileSource(TileSourceFactory.MAPNIK);
+        }
         mapView.setMultiTouchControls(true);
         mapView.getZoomController().setVisibility(CustomZoomButtonsController.Visibility.NEVER);
         mapView.setMinZoomLevel(4.0);
@@ -203,12 +223,12 @@ public class OsmMapHelper {
             boolean isSelected = (selected != null && selected == p);
 
             Marker marker = new Marker(mapView);
-            marker.setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_BOTTOM);
+            marker.setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_CENTER);
             marker.setPosition(new GeoPoint(p.getLat(), p.getLng()));
-            marker.setIcon(getPoiPinIcon(p.getCategory(), isNearest, isSelected));
+            marker.setIcon(getNumberedPoiPinIcon(i + 1, isSelected || (selected == null && isNearest)));
 
             String distStr = RoomCodeUtil.formatDistance(p.getDistanceMeters());
-            marker.setTitle((isNearest ? "★ Terdekat: " : "") + p.getName());
+            marker.setTitle((isNearest ? "★ Terdekat: " : "#" + (i + 1) + " ") + p.getName());
             marker.setSnippet(distStr + " dari lokasimu");
 
             final int idx = i;
@@ -253,6 +273,50 @@ public class OsmMapHelper {
         double lngPad = Math.max(0.004, (east - west) * 0.35);
         BoundingBox box = new BoundingBox(north + latPad, east + lngPad, south - latPad, west - lngPad);
         mapView.zoomToBoundingBox(box, true, 120);
+    }
+
+    /**
+     * Pin bernomor 1, 2, 3... sesuai Screen 3 konsep UI:
+     * - Pin terpilih / #1: bulatan penuh Royal Indigo dengan ring putih
+     * - Pin lainnya: bulatan putih dengan garis tepi Royal Indigo
+     */
+    private Drawable getNumberedPoiPinIcon(int number, boolean hot) {
+        String key = "NUM_" + number + "_" + hot;
+        Drawable cached = poiPinCache.get(key);
+        if (cached != null) return cached;
+
+        int size = hot ? 84 : 68;
+        Bitmap bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888);
+        Canvas canvas = new Canvas(bitmap);
+        float cx = size / 2f;
+        float cy = size / 2f;
+        float radius = (size / 2f) - 7f;
+
+        Paint shadow = new Paint(Paint.ANTI_ALIAS_FLAG);
+        shadow.setColor(Color.parseColor("#260F172A"));
+        canvas.drawCircle(cx, cy + 3f, radius + 2f, shadow);
+
+        Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG);
+        fill.setColor(hot ? Color.parseColor("#3730A3") : Color.WHITE);
+        canvas.drawCircle(cx, cy, radius, fill);
+
+        Paint stroke = new Paint(Paint.ANTI_ALIAS_FLAG);
+        stroke.setColor(hot ? Color.WHITE : Color.parseColor("#3730A3"));
+        stroke.setStyle(Paint.Style.STROKE);
+        stroke.setStrokeWidth(hot ? 6f : 4.5f);
+        canvas.drawCircle(cx, cy, radius, stroke);
+
+        Paint txt = new Paint(Paint.ANTI_ALIAS_FLAG);
+        txt.setColor(hot ? Color.WHITE : Color.parseColor("#3730A3"));
+        txt.setTextSize(hot ? 30f : 24f);
+        txt.setFakeBoldText(true);
+        txt.setTextAlign(Paint.Align.CENTER);
+        Paint.FontMetrics fm = txt.getFontMetrics();
+        canvas.drawText(String.valueOf(number), cx, cy - (fm.ascent + fm.descent) / 2f, txt);
+
+        Drawable d = new BitmapDrawable(context.getResources(), bitmap);
+        poiPinCache.put(key, d);
+        return d;
     }
 
     private Drawable getPoiPinIcon(String category, boolean isNearest, boolean isSelected) {
@@ -523,12 +587,100 @@ public class OsmMapHelper {
         mapView.invalidate();
     }
 
+    private String formatOfflineAgeLabel(long lastUpdatedMs, long nowMs) {
+        if (lastUpdatedMs <= 0L) return "Offline • posisi terakhir";
+        long elapsedMin = Math.max(1L, (nowMs - lastUpdatedMs) / 60_000L);
+        String ago = elapsedMin >= 60L
+                ? (elapsedMin / 60L) + " jam lalu"
+                : elapsedMin + " mnt lalu";
+        return "Offline • " + ago + " (" + timeFormat.format(new Date(lastUpdatedMs)) + ")";
+    }
+
+    /**
+     * Pre-cache ringan tile peta sepanjang koridor rute (zoom 13–15, maks 220 tile)
+     * agar peta tetap terbaca saat melintasi area blank spot.
+     */
+    public void precacheRouteCorridor(List<GeoPoint> routePoints, @androidx.annotation.Nullable OfflineCacheCallback callback) {
+        if (routePoints == null || routePoints.size() < 2) return;
+        ArrayList<GeoPoint> sampled = new ArrayList<>();
+        int stride = Math.max(1, routePoints.size() / 40);
+        for (int i = 0; i < routePoints.size(); i += stride) {
+            sampled.add(routePoints.get(i));
+        }
+        GeoPoint last = routePoints.get(routePoints.size() - 1);
+        if (sampled.get(sampled.size() - 1) != last) sampled.add(last);
+
+        try {
+            CacheManager cacheManager = new CacheManager(mapView);
+            BoundingBox bounds = BoundingBox.fromGeoPoints(sampled);
+            int estimate = cacheManager.possibleTilesInArea(bounds, 13, 15);
+            if (estimate <= 0 || estimate > 220) {
+                if (callback != null) callback.onCacheFinished(false);
+                return;
+            }
+            cacheManager.downloadAreaAsyncNoUI(context, sampled, 13, 15, new CacheManager.CacheManagerCallback() {
+                @Override public void onTaskComplete() {
+                    if (callback != null) callback.onCacheFinished(true);
+                }
+                @Override public void updateProgress(int progress, int currentZoomLevel, int zoomMin, int zoomMax) {}
+                @Override public void downloadStarted() {}
+                @Override public void setPossibleTilesInArea(int total) {}
+                @Override public void onTaskFailed(int errors) {
+                    if (callback != null) callback.onCacheFinished(false);
+                }
+            });
+        } catch (Exception ignored) {
+            // TileSource publik tertentu melarang bulk pre-cache (TileSourcePolicyException); fallback ke cache on-demand
+            if (callback != null) callback.onCacheFinished(false);
+        }
+    }
+
+    public static long clearOfflineTileCache(Context context) {
+        java.io.File cacheDir = Configuration.getInstance().getOsmdroidTileCache(context);
+        long freed = deleteDirContents(cacheDir);
+        return freed;
+    }
+
+    public static double getOfflineTileCacheSizeMb(Context context) {
+        java.io.File cacheDir = Configuration.getInstance().getOsmdroidTileCache(context);
+        return computeDirBytes(cacheDir) / (1024.0 * 1024.0);
+    }
+
+    private static long computeDirBytes(java.io.File dir) {
+        if (dir == null || !dir.exists()) return 0L;
+        if (dir.isFile()) return dir.length();
+        long sum = 0L;
+        java.io.File[] files = dir.listFiles();
+        if (files != null) {
+            for (java.io.File f : files) sum += computeDirBytes(f);
+        }
+        return sum;
+    }
+
+    private static long deleteDirContents(java.io.File dir) {
+        if (dir == null || !dir.exists() || !dir.isDirectory()) return 0L;
+        long freed = 0L;
+        java.io.File[] files = dir.listFiles();
+        if (files != null) {
+            for (java.io.File f : files) {
+                if (f.isDirectory()) {
+                    freed += deleteDirContents(f);
+                    f.delete();
+                } else {
+                    freed += f.length();
+                    f.delete();
+                }
+            }
+        }
+        return freed;
+    }
+
     public void setSweeperUid(String sweeperUid) {
         this.sweeperUid = sweeperUid;
     }
 
     public void updateMemberMarkers(List<Member> members) {
-        long now = System.currentTimeMillis();
+        long now = FirebaseRoomManager.currentServerTimeMs();
         Set<String> activeUids = new HashSet<>();
         for (Member m : members) {
             if (m.getUid() == null) continue;
@@ -546,7 +698,7 @@ public class OsmMapHelper {
             String statusLabel;
             if (isSignalLost) {
                 color = Color.parseColor("#64748B");
-                statusLabel = "Last Known (" + timeFormat.format(new Date(m.getLastUpdated())) + ")";
+                statusLabel = formatOfflineAgeLabel(m.getLastUpdated(), now);
             } else if (Constants.STATUS_SOS.equals(m.getStatus())) {
                 color = Color.parseColor("#B91C1C");
                 statusLabel = "DARURAT SOS";

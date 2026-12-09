@@ -56,7 +56,7 @@ Aplikasi Android native untuk navigasi peta dan koordinasi rombongan kendaraan (
 | **Client Android** | Java 11, XML + ViewBinding, Material 3 | `minSdk 26`, `compileSdk/targetSdk 37`, AGP 9.3.3, Gradle 9.5.0 |
 | **Peta & Spasial** | OSMDroid, OSRM, Overpass, Nominatim, Photon | Rendering peta, *routing* multi-waypoint, *geocoding*, dan POI |
 | **Backend Sync & Auth** | Firebase Auth (Google) + Firebase RTDB | Manajemen room, *presence* (`onDisconnect`), dan *broadcast* |
-| **Penyimpanan Lokal** | Room SQLite (v3) + SharedPreferences | Riwayat perjalanan, tempat favorit/terbaru, dan konfigurasi |
+| **Penyimpanan Lokal** | Room SQLite (v4, `MIGRATION_3_4`) + SharedPreferences | Riwayat perjalanan + cache evaluasi AI, tempat favorit/terbaru, dan konfigurasi |
 | **Networking** | Retrofit 2 + OkHttp + Gson | Klien HTTP asinkron dengan batas *timeout* terpisah untuk POI |
 | **Backend AI** | Node.js (ESM), Express 4, `@google/genai` | Proxy aman ke Gemini API + fallback Overpass + *rate limiter* |
 
@@ -148,34 +148,36 @@ npm start
 ```text
 rooms/
 └── {roomCode}/
-    ├── meta/          # hostId, status (WAITING/ACTIVE/ENDED), destination, vehicleType, sepThresholdMeters
-    ├── members/
-    │   └── {uid}/     # name, lat, lng, bearing, speedKmh, status, online, lastUpdated
-    ├── transits/      # Daftar titik singgah (REQUESTED / APPROVED / COMPLETED)
+    ├── meta/          # roomCode, hostUid, status (WAITING/ACTIVE/FINISHED), destinationName, destLat/Lng, separationThresholdMeters, sweeperUid
+    ├── members/       # Hanya dapat dibaca anggota room (privasi lokasi)
+    │   └── {uid}/     # uid, name, vehicleType, lat, lng, bearing, speed, status, online, lastUpdated (ServerValue.TIMESTAMP)
+    ├── transits/      # Titik singgah (PENDING / APPROVED / REJECTED / COMPLETED)
     ├── hazards/       # Laporan hambatan jalan (type, lat, lng, reportedBy, timestamp)
     └── broadcasts/    # Antrean pesan suara/teks append-only
 ```
 
-### Room Database (`trip_history`)
-Menyimpan `roomCode`, `destinationName`, `startTime`, `endTime`, `totalDistanceKm`, `avgSpeedKmh`, `maxSpeedKmh`, `memberCount`, dan ringkasan log perjalanan.
+### Room Database (`trip_history`, v4)
+Menyimpan `roomCode`, `destinationName`, `timestamp`, `totalDistanceKm`, `durationMinutes`, `avgSpeedKmh`, `maxSpeedKmh`, `memberCount`, `sosCount`, `hazardCount`, `role`, `vehicleType`, `transitSummary`, dan `aiDebriefJson` (cache evaluasi AI lokal).
 
 ### Endpoint Backend AI
 - `GET /` — *Health check* status layanan dan model aktif.
-- `POST /ask-copilot` *(alias: `/api/voice-dispatch`)* — Memproses transkrip suara/teks PTT dan mengembalikan respons terstruktur (JSON) siap dibacakan via TTS.
-- `POST /find-transit` *(alias: `/api/transit/recommend`)* — Mengambil kandidat POI nyata dari Overpass API dan memilih rekomendasi terbaik sesuai konteks rombongan.
+- `POST /ask-copilot` *(alias: `/api/voice-dispatch`)* — Memproses kalimat bebas/kompleks PTT (`temperature: 0.2`) dan mengembalikan respons terstruktur JSON siap TTS.
+- `POST /find-transit` *(alias: `/api/transit/recommend`)* — Mencari POI nyata terdekat via Overpass/Nominatim (mengembalikan `404` bila tidak ditemukan, tidak pernah mengarang koordinat).
+- `POST /api/convoy-briefing` — Briefing pra-perjalanan di lobi dilengkapi cuaca tujuan *real-time* dari Open-Meteo.
+- `POST /api/trip-debrief` — Evaluasi pasca-perjalanan berbasis 3 pilar skor lokal, peran pengendara, dan ringkasan siap bagikan.
 
 ---
 
 ## Pengujian (*Testing*)
 
 ### Android Unit Tests
-Mencakup pengujian logika pemantauan jarak rombongan (`ConvoyMonitorTest`), ambang batas & *cooldown* deteksi benturan (`CrashDetectorTest`), serta validasi kode room (`RoomCodeUtilTest`):
+Mencakup pengujian formasi konvoi & celah berurutan (`ConvoyMonitorTest`), ambang batas & *cooldown* deteksi benturan (`CrashDetectorTest`), validasi kode room (`RoomCodeUtilTest`), pemecahan rute 2-segmen & filter koridor sejalur (`RouteManagerTest`), serta *Confidence Gate* suara lokal (`LocalVoiceRouterTest`):
 ```bash
 ./gradlew testDebugUnitTest
 ```
 
 ### Backend AI Tests
-Mencakup validasi sanitasi *prompt*, *rate limiter*, verifikasi *fallback* JSON, dan pengujian HTTP endpoint:
+Mencakup validasi sanitasi *prompt*, *rate limiter*, verifikasi *fallback* JSON, pengujian HTTP endpoint (Auth, Rate Limit, `Convoy Briefing` + Open-Meteo, & `Trip Debrief`):
 ```bash
 cd backend-ai
 npm test
@@ -183,7 +185,8 @@ npm test
 
 ---
 
-## Catatan Keamanan & Izin
-- **Izin Runtime Bertahap:** Lokasi (`ACCESS_FINE_LOCATION`) diminta saat membuka peta; notifikasi (`POST_NOTIFICATIONS`) dan lokasi latar belakang (`ACCESS_BACKGROUND_LOCATION`) saat masuk mode konvoi; mikrofon (`RECORD_AUDIO`) saat pertama kali menggunakan PTT.
-- **Konfigurasi Jaringan:** Trafik *cleartext* hanya diizinkan secara terbatas untuk pengembangan lokal melalui `res/xml/network_security_config.xml`.
-- **Validasi Akses:** Di sisi server, aktifkan `REQUIRE_AUTH=true` beserta `FIREBASE_PROJECT_ID` pada lingkungan produksi agar seluruh request ke endpoint AI terverifikasi terhadap Firebase Auth.
+## Catatan Keamanan, Izin & Produksi
+- **Privasi Lokasi RTDB:** Akses baca non-anggota di [database.rules.json](database.rules.json) dibatasi hanya pada node `meta` untuk proses gabung room; node `members`, `transits`, `hazards`, dan `broadcasts` hanya dapat dibaca anggota room.
+- **Izin Runtime Minimalis:** Lokasi (`ACCESS_FINE_LOCATION`) diminta saat membuka peta; notifikasi (`POST_NOTIFICATIONS`) saat masuk mode konvoi (`ForegroundService` bertipe `location` tanpa perlu `ACCESS_BACKGROUND_LOCATION`); mikrofon (`RECORD_AUDIO`) saat pertama kali menggunakan PTT.
+- **Autentikasi & Proxy Server:** Saat `REQUIRE_AUTH=true`, server mewajibkan `FIREBASE_PROJECT_ID` (fail-closed) dan mengaktifkan `trust proxy` agar *rate limiter* membaca IP klien asli di belakang reverse proxy.
+- **Layanan Peta Publik:** Endpoint publik OSRM/Nominatim/Overpass/Photon/OSM Tile cocok untuk pengembangan & skala terbatas; untuk produksi skala besar disarankan memakai *self-hosted* OSRM/tile server atau penyedia komersial.

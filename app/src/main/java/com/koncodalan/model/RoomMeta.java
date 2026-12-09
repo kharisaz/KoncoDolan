@@ -1,7 +1,9 @@
 package com.koncodalan.model;
 
+import androidx.annotation.Keep;
 import com.koncodalan.util.Constants;
 
+@Keep
 public class RoomMeta {
     private String roomCode;
     private String hostUid;

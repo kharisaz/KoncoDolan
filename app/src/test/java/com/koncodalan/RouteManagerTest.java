@@ -58,4 +58,25 @@ public class RouteManagerTest {
         assertEquals(1, legs.get(0).size());
         assertTrue(legs.get(1).isEmpty());
     }
+
+    @Test
+    public void extractRouteSteps_parsesOsrmStepsWithManeuverCoordinates() {
+        String sampleJson = "{"
+                + "\"legs\":[{"
+                + "  \"steps\":["
+                + "    {\"name\":\"Jl. Pemuda\",\"distance\":250,\"maneuver\":{\"type\":\"depart\",\"modifier\":\"straight\",\"location\":[112.7500,-7.2600]}},"
+                + "    {\"name\":\"Jl. Darmo\",\"distance\":600,\"maneuver\":{\"type\":\"turn\",\"modifier\":\"right\",\"location\":[112.7520,-7.2650]}},"
+                + "    {\"name\":\"\",\"distance\":0,\"maneuver\":{\"type\":\"arrive\",\"location\":[112.7550,-7.2700]}}"
+                + "  ]"
+                + "}]}";
+        com.google.gson.JsonObject routeObj = com.google.gson.JsonParser.parseString(sampleJson).getAsJsonObject();
+        List<com.koncodalan.model.RouteStep> steps = RouteManager.extractRouteSteps(routeObj);
+
+        assertEquals(3, steps.size());
+        assertEquals("depart", steps.get(0).getManeuverType());
+        assertEquals("Belok kanan ke Jl. Darmo", steps.get(1).getInstruction());
+        assertEquals(-7.2650, steps.get(1).getManeuverLat(), 0.0001);
+        assertEquals(112.7520, steps.get(1).getManeuverLng(), 0.0001);
+        assertEquals("Tiba di tujuan", steps.get(2).getInstruction());
+    }
 }

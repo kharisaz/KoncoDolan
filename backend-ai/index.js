@@ -1,8 +1,8 @@
 import express from "express";
 import cors from "cors";
 import dotenv from "dotenv";
-import crypto from "node:crypto";
 import { fileURLToPath } from "node:url";
+import { importX509, jwtVerify } from "jose";
 import { GoogleGenAI } from "@google/genai";
 
 dotenv.config();
@@ -11,7 +11,8 @@ const PORT = Number(process.env.PORT) || 8000;
 const GEMINI_MODEL = process.env.GEMINI_MODEL || "gemini-2.5-flash";
 const OVERPASS_URL =
   process.env.OVERPASS_API_URL || "https://overpass-api.de/api/interpreter";
-const REQUIRE_AUTH = process.env.REQUIRE_AUTH === "true";
+// Fail-closed secara default: autentikasi aktif kecuali secara eksplisit dimatikan (REQUIRE_AUTH=false) untuk dev lokal
+const REQUIRE_AUTH = process.env.REQUIRE_AUTH !== "false";
 const FIREBASE_PROJECT_ID = (process.env.FIREBASE_PROJECT_ID || "").trim();
 const RATE_LIMIT_MAX = Math.max(1, Number(process.env.RATE_LIMIT_MAX) || 30);
 const RATE_LIMIT_WINDOW_MS = Math.max(
@@ -50,6 +51,9 @@ const GOOGLE_CERTS_URL =
 
 let cachedCerts = null;
 let cachedCertsExpiresAt = 0;
+let lastCertFetchAt = 0;
+const parsedKeyCache = new Map();
+const CERT_REFRESH_MIN_INTERVAL_MS = 60_000;
 
 export function isValidCoord(lat, lng) {
   return (
@@ -130,15 +134,12 @@ export function parseGeminiResponse(rawText) {
   };
 }
 
-function decodeBase64Url(input) {
-  const normalized = input.replace(/-/g, "+").replace(/_/g, "/");
-  const pad = normalized.length % 4 === 0 ? "" : "=".repeat(4 - (normalized.length % 4));
-  return Buffer.from(normalized + pad, "base64");
-}
-
-async function fetchGooglePublicCerts() {
+async function fetchGooglePublicCerts(forceRefresh = false) {
   const now = Date.now();
-  if (cachedCerts && now < cachedCertsExpiresAt) {
+  if (!forceRefresh && cachedCerts && now < cachedCertsExpiresAt) {
+    return cachedCerts;
+  }
+  if (forceRefresh && now - lastCertFetchAt < CERT_REFRESH_MIN_INTERVAL_MS && cachedCerts) {
     return cachedCerts;
   }
   const res = await fetch(GOOGLE_CERTS_URL, { signal: AbortSignal.timeout(5000) });
@@ -151,80 +152,132 @@ async function fetchGooglePublicCerts() {
   const maxAgeSec = maxAgeMatch ? Number(maxAgeMatch[1]) : 3600;
   cachedCerts = certs;
   cachedCertsExpiresAt = now + maxAgeSec * 1000;
+  lastCertFetchAt = now;
+  parsedKeyCache.clear();
   return certs;
 }
 
-export async function verifyFirebaseIdToken(token, projectId = FIREBASE_PROJECT_ID) {
+async function resolveFirebasePublicKey(header) {
+  const kid = header?.kid;
+  if (!kid || typeof kid !== "string") {
+    throw new Error("Header kid token tidak ditemukan");
+  }
+  let certs = await fetchGooglePublicCerts(false);
+  if (!certs[kid]) {
+    // Rotasi kunci Google: muat ulang sertifikat maksimal 1x per menit
+    certs = await fetchGooglePublicCerts(true);
+  }
+  const certPem = certs[kid];
+  if (!certPem) {
+    throw new Error("Kunci tanda tangan token tidak dikenali");
+  }
+  if (parsedKeyCache.has(kid)) {
+    return parsedKeyCache.get(kid);
+  }
+  const key = await importX509(certPem, "RS256");
+  parsedKeyCache.set(kid, key);
+  return key;
+}
+
+export async function verifyFirebaseIdToken(
+  token,
+  projectId = FIREBASE_PROJECT_ID,
+  { keyResolver = resolveFirebasePublicKey } = {}
+) {
   if (!token || typeof token !== "string") {
     throw new Error("Token autentikasi tidak ditemukan");
   }
-  const parts = token.split(".");
-  if (parts.length !== 3) {
-    throw new Error("Format token tidak valid");
+  if (!projectId || typeof projectId !== "string" || !projectId.trim()) {
+    throw new Error("FIREBASE_PROJECT_ID wajib dikonfigurasi untuk verifikasi token");
   }
-  const header = JSON.parse(decodeBase64Url(parts[0]).toString("utf8"));
-  const payload = JSON.parse(decodeBase64Url(parts[1]).toString("utf8"));
 
-  if (header.alg !== "RS256" || !header.kid) {
-    throw new Error("Header token tidak valid");
-  }
+  const { payload } = await jwtVerify(token, keyResolver, {
+    algorithms: ["RS256"],
+    audience: projectId,
+    issuer: `https://securetoken.google.com/${projectId}`,
+    clockTolerance: 30,
+  });
+
   const nowSec = Math.floor(Date.now() / 1000);
-  if (typeof payload.exp !== "number" || payload.exp <= nowSec) {
-    throw new Error("Token sudah kedaluwarsa");
-  }
   if (typeof payload.iat !== "number" || payload.iat > nowSec + 300) {
-    throw new Error("Timestamp token tidak valid");
+    throw new Error("Timestamp iat token tidak valid");
   }
-  if (projectId) {
-    if (payload.aud !== projectId) {
-      throw new Error("Audience token tidak cocok");
-    }
-    if (payload.iss !== `https://securetoken.google.com/${projectId}`) {
-      throw new Error("Issuer token tidak cocok");
-    }
+  if (
+    payload.auth_time !== undefined &&
+    (typeof payload.auth_time !== "number" || payload.auth_time > nowSec + 300)
+  ) {
+    throw new Error("Timestamp auth_time token tidak valid");
   }
   if (typeof payload.sub !== "string" || !payload.sub.trim()) {
     throw new Error("Subject token tidak valid");
   }
 
-  const certs = await fetchGooglePublicCerts();
-  const certPem = certs[header.kid];
-  if (!certPem) {
-    throw new Error("Kunci tanda tangan token tidak dikenali");
-  }
-
-  const verifier = crypto.createVerify("RSA-SHA256");
-  verifier.update(`${parts[0]}.${parts[1]}`);
-  verifier.end();
-  const signatureBuf = decodeBase64Url(parts[2]);
-  if (!verifier.verify(certPem, signatureBuf)) {
-    throw new Error("Tanda tangan token tidak valid");
-  }
-
   return {
     uid: payload.sub,
-    email: payload.email || "",
+    email: typeof payload.email === "string" ? payload.email : "",
+  };
+}
+
+export function createInMemoryRateLimitStore({ windowMs = RATE_LIMIT_WINDOW_MS } = {}) {
+  const hits = new Map();
+  const sweepTimer = setInterval(() => {
+    const now = Date.now();
+    for (const [k, list] of hits.entries()) {
+      if (!list.length || now - list[list.length - 1] >= windowMs) {
+        hits.delete(k);
+      }
+    }
+  }, Math.max(10_000, windowMs));
+  sweepTimer.unref();
+
+  return {
+    consume(key, activeWindowMs, maxRequests) {
+      const now = Date.now();
+      const timestamps = (hits.get(key) || []).filter((ts) => now - ts < activeWindowMs);
+      if (timestamps.length >= maxRequests) {
+        return {
+          allowed: false,
+          remaining: 0,
+          resetAtMs: timestamps[0] + activeWindowMs,
+        };
+      }
+      timestamps.push(now);
+      hits.set(key, timestamps);
+      if (hits.size > 5000) {
+        for (const [k, list] of hits.entries()) {
+          if (!list.length || now - list[list.length - 1] >= activeWindowMs) {
+            hits.delete(k);
+          }
+        }
+      }
+      return {
+        allowed: true,
+        remaining: Math.max(0, maxRequests - timestamps.length),
+        resetAtMs: timestamps[0] + activeWindowMs,
+      };
+    },
   };
 }
 
 export function createRateLimiter({
   maxRequests = RATE_LIMIT_MAX,
   windowMs = RATE_LIMIT_WINDOW_MS,
+  store,
 } = {}) {
-  const hits = new Map();
+  const activeStore = store || createInMemoryRateLimitStore({ windowMs });
 
-  return function rateLimiter(req, res, next) {
+  return async function rateLimiter(req, res, next) {
     const now = Date.now();
     const key = req.user?.uid || req.ip || req.socket?.remoteAddress || "unknown";
-    const timestamps = (hits.get(key) || []).filter((ts) => now - ts < windowMs);
+    const result = await activeStore.consume(key, windowMs, maxRequests);
 
-    if (timestamps.length >= maxRequests) {
-      const retryAfterSec = Math.max(
-        1,
-        Math.ceil((windowMs - (now - timestamps[0])) / 1000)
-      );
+    res.setHeader("X-RateLimit-Limit", String(maxRequests));
+    res.setHeader("X-RateLimit-Remaining", String(result.remaining));
+    res.setHeader("X-RateLimit-Reset", String(Math.ceil(result.resetAtMs / 1000)));
+
+    if (!result.allowed) {
+      const retryAfterSec = Math.max(1, Math.ceil((result.resetAtMs - now) / 1000));
       res.setHeader("Retry-After", String(retryAfterSec));
-      res.setHeader("X-RateLimit-Remaining", "0");
       return res.status(429).json({
         reply_text: "Terlalu banyak permintaan ke Co-Pilot. Tunggu sebentar lalu coba lagi.",
         action_type: "NONE",
@@ -235,16 +288,6 @@ export function createRateLimiter({
       });
     }
 
-    timestamps.push(now);
-    hits.set(key, timestamps);
-    if (hits.size > 5000) {
-      for (const [k, list] of hits.entries()) {
-        if (!list.length || now - list[list.length - 1] >= windowMs) {
-          hits.delete(k);
-        }
-      }
-    }
-    res.setHeader("X-RateLimit-Remaining", String(maxRequests - timestamps.length));
     next();
   };
 }
@@ -427,12 +470,8 @@ async function queryOverpassNearest(category, lat, lng) {
     return nominatimResult;
   }
 
-  return {
-    name: `${normCategory} Terdekat (Rekomendasi)`,
-    lat: lat + 0.004,
-    lng: lng + 0.004,
-    distanceMeters: 600,
-  };
+  // Jangan pernah membuat koordinat fiktif — lebih aman mengembalikan null ("tidak ditemukan")
+  return null;
 }
 
 async function callGeminiWithRetry(contents) {
@@ -461,6 +500,13 @@ async function callGeminiWithRetry(contents) {
     }
   }
   throw lastErr;
+}
+
+async function fetchWithTimeout(url, options = {}, timeoutMs = 4000) {
+  return fetch(url, {
+    ...options,
+    signal: AbortSignal.timeout(timeoutMs),
+  });
 }
 
 export async function fetchOpenMeteoWeather(lat, lng) {
@@ -683,6 +729,7 @@ export function detectLocalFallbackIntent(prompt) {
 
 export function createApp(options = {}) {
   const app = express();
+  app.set("trust proxy", 1);
 
   const corsOptions = {
     origin(origin, callback) {
@@ -747,6 +794,16 @@ export function createApp(options = {}) {
         const targetCategory = CATEGORY_OSM_TAG[category] ? category : "SPBU";
         const poi = await poiLookup(targetCategory, lat, lng);
         const labelCat = CATEGORY_NOMINATIM_QUERY[targetCategory] || targetCategory;
+        if (!poi) {
+          return res.json({
+            reply_text: `Maaf, tidak ditemukan ${labelCat} terdekat di sekitar posisimu saat ini.`,
+            action_type: "NONE",
+            suggested_name: "",
+            suggested_lat: 0.0,
+            suggested_lng: 0.0,
+            category: targetCategory,
+          });
+        }
         return res.json({
           reply_text: `${labelCat} terdekat adalah ${poi.name}, jaraknya sekitar ${formatDist(poi.distanceMeters)} dari posisimu.`,
           action_type: "SUGGEST_TRANSIT",
@@ -773,6 +830,16 @@ export function createApp(options = {}) {
           const poi = await poiLookup(localIntent.category, lat, lng);
           const labelCat =
             CATEGORY_NOMINATIM_QUERY[localIntent.category] || localIntent.category;
+          if (!poi) {
+            return res.json({
+              reply_text: `Maaf, tidak ditemukan ${labelCat} terdekat di sekitar posisimu saat ini.`,
+              action_type: "NONE",
+              suggested_name: "",
+              suggested_lat: 0.0,
+              suggested_lng: 0.0,
+              category: localIntent.category,
+            });
+          }
           return res.json({
             reply_text: `${labelCat} terdekat adalah ${poi.name}, jaraknya sekitar ${formatDist(poi.distanceMeters)} dari posisimu.`,
             action_type: "SUGGEST_TRANSIT",
@@ -816,6 +883,16 @@ export function createApp(options = {}) {
     try {
       const result = await poiLookup(normCategory, lat, lng);
       const labelCat = CATEGORY_NOMINATIM_QUERY[normCategory] || normCategory;
+      if (!result) {
+        return res.status(404).json({
+          reply_text: `Tidak ditemukan ${labelCat} terdekat di sekitar posisimu.`,
+          action_type: "NONE",
+          suggested_name: "",
+          suggested_lat: 0.0,
+          suggested_lng: 0.0,
+          category: normCategory,
+        });
+      }
       const vehicleNote =
         vehicle_type === "MOBIL" ? " (cocok untuk rombongan mobil)" : "";
 
@@ -964,6 +1041,12 @@ const isMainModule =
   process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1];
 
 if (isMainModule) {
+  if (REQUIRE_AUTH && !FIREBASE_PROJECT_ID) {
+    console.error(
+      "[FATAL] REQUIRE_AUTH=true tetapi FIREBASE_PROJECT_ID kosong. Server menolak start demi keamanan."
+    );
+    process.exit(1);
+  }
   if (!REQUIRE_AUTH) {
     console.warn(
       "[PERINGATAN] REQUIRE_AUTH=false (mode pengembangan). Set REQUIRE_AUTH=true & FIREBASE_PROJECT_ID di produksi."

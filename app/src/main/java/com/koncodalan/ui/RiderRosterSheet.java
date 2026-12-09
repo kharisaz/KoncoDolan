@@ -16,7 +16,9 @@ import com.google.android.material.bottomsheet.BottomSheetDialogFragment;
 import com.google.android.material.button.MaterialButton;
 import com.google.android.material.card.MaterialCardView;
 import com.koncodalan.R;
+import com.koncodalan.data.remote.FirebaseRoomManager;
 import com.koncodalan.model.Member;
+import com.koncodalan.model.TransitPoint;
 import com.koncodalan.sensor.ConvoyMonitor;
 import com.koncodalan.util.Constants;
 import com.koncodalan.util.RoomCodeUtil;
@@ -34,6 +36,8 @@ public class RiderRosterSheet extends BottomSheetDialogFragment {
         void onFocusMember(Member member);
         void onCatchUpMember(Member member);
         void onAssignSweeper(Member member);
+        default void onTransitDecision(TransitPoint point, boolean approved) {}
+        default void onOpenTransitSheet() {}
     }
 
     private List<Member> members = new ArrayList<>();
@@ -41,6 +45,9 @@ public class RiderRosterSheet extends BottomSheetDialogFragment {
     private String sweeperUid;
     private String myUid;
     private boolean amIHost;
+    private float separationThresholdMeters = Constants.DEFAULT_SEPARATION_METERS;
+    private TransitPoint pendingTransit;
+    private String activeTransitsSummary = "";
     private RosterActionListener listener;
 
     public void setConfig(List<Member> sortedMembers, Member hostMember, String sweeperUid,
@@ -53,6 +60,14 @@ public class RiderRosterSheet extends BottomSheetDialogFragment {
         this.listener = listener;
     }
 
+    public void setTransitContext(float separationThresholdMeters,
+                                  @Nullable TransitPoint pendingTransit,
+                                  @Nullable String activeTransitsSummary) {
+        this.separationThresholdMeters = Math.max(250f, separationThresholdMeters);
+        this.pendingTransit = pendingTransit;
+        this.activeTransitsSummary = activeTransitsSummary != null ? activeTransitsSummary : "";
+    }
+
     @Nullable
     @Override
     public View onCreateView(@NonNull LayoutInflater inflater, @Nullable ViewGroup container,
@@ -60,7 +75,7 @@ public class RiderRosterSheet extends BottomSheetDialogFragment {
         View view = inflater.inflate(R.layout.bottom_sheet_roster, container, false);
         view.findViewById(R.id.btnCloseRoster).setOnClickListener(v -> dismiss());
 
-        long now = System.currentTimeMillis();
+        long now = FirebaseRoomManager.currentServerTimeMs();
         int onlineCount = 0;
         for (Member m : members) {
             if (!ConvoyMonitor.isStaleMember(m, now)) onlineCount++;
@@ -68,7 +83,69 @@ public class RiderRosterSheet extends BottomSheetDialogFragment {
         TextView tvSubtitle = view.findViewById(R.id.tvRosterSubtitle);
         tvSubtitle.setText(members.size() + " rider terdaftar • " + onlineCount + " aktif");
 
+        TextView tabMembers = view.findViewById(R.id.tabRosterMembers);
+        TextView tabTransit = view.findViewById(R.id.tabRosterTransit);
         RecyclerView rv = view.findViewById(R.id.rvRiderRoster);
+        View layoutTransitTab = view.findViewById(R.id.layoutRosterTransitTab);
+        TextView tvActiveTransits = view.findViewById(R.id.tvRosterActiveTransits);
+        if (tabMembers != null) tabMembers.setText("Rombongan (" + members.size() + ")");
+        if (tabTransit != null) {
+            tabTransit.setText(pendingTransit != null ? "Singgah (1 baru)" : "Singgah");
+        }
+        if (tvActiveTransits != null) {
+            tvActiveTransits.setText(!activeTransitsSummary.isEmpty()
+                    ? ("Titik singgah disetujui:\n• " + activeTransitsSummary.replace(", ", "\n• "))
+                    : "Belum ada titik singgah aktif.");
+        }
+        View btnOpenTransit = view.findViewById(R.id.btnRosterOpenTransitPicker);
+        if (btnOpenTransit != null) {
+            btnOpenTransit.setOnClickListener(v -> {
+                if (listener != null) listener.onOpenTransitSheet();
+                dismiss();
+            });
+        }
+
+        // Screen 11: Kartu persetujuan singgah langsung di atas roster
+        View cardPending = view.findViewById(R.id.cardRosterPendingTransit);
+        if (cardPending != null && pendingTransit != null) {
+            cardPending.setVisibility(View.VISIBLE);
+            ((TextView) view.findViewById(R.id.tvRosterPendingTitle))
+                    .setText("Usulan Singgah • " + pendingTransit.getName());
+            ((TextView) view.findViewById(R.id.tvRosterPendingSub))
+                    .setText("Diajukan " + pendingTransit.getRequestedByName() + " (" + pendingTransit.getCategory() + ")");
+            View approvalBtns = view.findViewById(R.id.layoutRosterApprovalButtons);
+            if (approvalBtns != null) approvalBtns.setVisibility(amIHost ? View.VISIBLE : View.GONE);
+            view.findViewById(R.id.btnRosterApproveTransit).setOnClickListener(v -> {
+                if (listener != null) listener.onTransitDecision(pendingTransit, true);
+                dismiss();
+            });
+            view.findViewById(R.id.btnRosterRejectTransit).setOnClickListener(v -> {
+                if (listener != null) listener.onTransitDecision(pendingTransit, false);
+                dismiss();
+            });
+        }
+
+        int activeColor = ContextCompat.getColor(requireContext(), R.color.primary);
+        int inactiveColor = ContextCompat.getColor(requireContext(), R.color.text_secondary);
+        if (tabMembers != null && tabTransit != null && layoutTransitTab != null) {
+            tabMembers.setOnClickListener(v -> {
+                tabMembers.setBackgroundResource(R.drawable.bg_seg_active);
+                tabMembers.setTextColor(activeColor);
+                tabTransit.setBackgroundResource(0);
+                tabTransit.setTextColor(inactiveColor);
+                rv.setVisibility(View.VISIBLE);
+                layoutTransitTab.setVisibility(View.GONE);
+            });
+            tabTransit.setOnClickListener(v -> {
+                tabTransit.setBackgroundResource(R.drawable.bg_seg_active);
+                tabTransit.setTextColor(activeColor);
+                tabMembers.setBackgroundResource(0);
+                tabMembers.setTextColor(inactiveColor);
+                rv.setVisibility(View.GONE);
+                layoutTransitTab.setVisibility(View.VISIBLE);
+            });
+        }
+
         rv.setLayoutManager(new LinearLayoutManager(requireContext()));
         rv.setAdapter(new RosterAdapter());
         return view;
@@ -87,7 +164,7 @@ public class RiderRosterSheet extends BottomSheetDialogFragment {
         public void onBindViewHolder(@NonNull Holder h, int pos) {
             Member m = members.get(pos);
             Context ctx = h.itemView.getContext();
-            long now = System.currentTimeMillis();
+            long now = FirebaseRoomManager.currentServerTimeMs();
             boolean isStale = ConvoyMonitor.isStaleMember(m, now);
             boolean isHost = hostMember != null && hostMember.getUid() != null && hostMember.getUid().equals(m.getUid());
             boolean isSweeper = sweeperUid != null && sweeperUid.equals(m.getUid());
@@ -133,21 +210,28 @@ public class RiderRosterSheet extends BottomSheetDialogFragment {
                 badgeBg = R.color.status_offline_container;
                 badgeText = R.color.status_offline;
                 statusLabel = "Offline";
+                long mins = m.getLastUpdated() > 0 ? Math.max(1L, (now - m.getLastUpdated()) / 60_000L) : 1L;
+                h.tvTelemetry.setText(vehicle + " • Terakhir " + mins + " mnt lalu");
             } else if (Constants.STATUS_SOS.equals(m.getStatus())) {
                 avatarColor = R.color.status_sos;
                 badgeBg = R.color.status_sos_container;
                 badgeText = R.color.status_sos;
                 statusLabel = "DARURAT SOS";
+            } else if (!isHost && distMeters > separationThresholdMeters) {
+                avatarColor = R.color.status_warning;
+                badgeBg = R.color.status_warning_container;
+                badgeText = R.color.status_warning;
+                statusLabel = "Tertinggal";
             } else if (Constants.STATUS_STOPPED.equals(m.getStatus())) {
                 avatarColor = R.color.status_warning;
                 badgeBg = R.color.status_warning_container;
                 badgeText = R.color.status_warning;
                 statusLabel = "Berhenti";
             } else {
-                avatarColor = isSweeper ? R.color.status_sweeper : (isHost ? R.color.primary : R.color.route_primary);
+                avatarColor = isSweeper ? R.color.status_sweeper : (isHost ? R.color.primary : R.color.status_ok);
                 badgeBg = R.color.status_ok_container;
                 badgeText = R.color.status_ok;
-                statusLabel = "Aktif";
+                statusLabel = "Rapat";
             }
             h.cardAvatar.setCardBackgroundColor(ContextCompat.getColor(ctx, avatarColor));
             h.tvStatus.setText(statusLabel);

@@ -1,22 +1,32 @@
 package com.koncodalan.model;
 
+import androidx.annotation.Keep;
+
+@Keep
 public class Hazard {
     private String id;
     private String type;       // "MACET", "LUBANG", "HUJAN"
     private double lat;
     private double lng;
     private String reportedBy;
+    private String reportedByUid;
     private long timestamp;
 
     // Wajib ada untuk deserialisasi Firebase Realtime Database
     public Hazard() {}
 
     public Hazard(String id, String type, double lat, double lng, String reportedBy, long timestamp) {
+        this(id, type, lat, lng, reportedBy, null, timestamp);
+    }
+
+    public Hazard(String id, String type, double lat, double lng,
+                  String reportedBy, String reportedByUid, long timestamp) {
         this.id = id;
         this.type = type;
         this.lat = lat;
         this.lng = lng;
         this.reportedBy = reportedBy;
+        this.reportedByUid = reportedByUid;
         this.timestamp = timestamp;
     }
 
@@ -34,6 +44,9 @@ public class Hazard {
 
     public String getReportedBy() { return reportedBy; }
     public void setReportedBy(String reportedBy) { this.reportedBy = reportedBy; }
+
+    public String getReportedByUid() { return reportedByUid; }
+    public void setReportedByUid(String reportedByUid) { this.reportedByUid = reportedByUid; }
 
     public long getTimestamp() { return timestamp; }
     public void setTimestamp(long timestamp) { this.timestamp = timestamp; }

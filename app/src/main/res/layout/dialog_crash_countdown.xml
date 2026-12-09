@@ -3,72 +3,158 @@
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    app:cardBackgroundColor="@color/surface_card"
-    app:cardCornerRadius="24dp"
-    app:cardElevation="8dp"
-    app:strokeColor="@color/status_sos"
+    app:cardBackgroundColor="#090D16"
+    app:cardCornerRadius="28dp"
+    app:cardElevation="12dp"
+    app:strokeColor="#EF4444"
     app:strokeWidth="2dp">
 
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:gravity="center"
+        android:gravity="center_horizontal"
         android:orientation="vertical"
-        android:padding="24dp">
+        android:paddingHorizontal="22dp"
+        android:paddingVertical="24dp">
 
-        <ImageView
-            android:layout_width="44dp"
-            android:layout_height="44dp"
-            android:contentDescription="@string/cd_warning"
-            android:src="@drawable/ic_warning"
-            app:tint="@color/status_sos" />
+        <!-- Badge Peringatan Atas (Screen 14) -->
+        <TextView
+            android:id="@+id/tvSosBadge"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:background="@drawable/bg_pill_badge"
+            android:backgroundTint="#EF4444"
+            android:letterSpacing="0.06"
+            android:paddingHorizontal="14dp"
+            android:paddingVertical="6dp"
+            android:text="BENTURAN TERDETEKSI"
+            android:textColor="#FFFFFF"
+            android:textSize="11sp"
+            android:textStyle="bold" />
 
         <TextView
             android:id="@+id/tvSosTitle"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
-            android:text="@string/sos_title_crash"
+            android:layout_marginTop="14dp"
+            android:text="Apakah kamu baik-baik saja?"
             android:textAlignment="center"
-            android:textColor="@color/status_sos"
-            android:textSize="20sp"
-            android:textStyle="bold" />
-
-        <TextView
-            android:id="@+id/tvCountdownNumber"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
-            android:text="10"
-            android:textColor="@color/status_sos"
-            android:textSize="60sp"
+            android:textColor="#F8FAFC"
+            android:textSize="21sp"
             android:textStyle="bold" />
 
         <TextView
             android:id="@+id/tvCountdown"
-            android:layout_width="wrap_content"
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="4dp"
+            android:layout_marginTop="6dp"
+            android:lineSpacingMultiplier="1.25"
             android:text="@string/sos_countdown_default"
             android:textAlignment="center"
-            android:textColor="@color/text_secondary"
-            android:textSize="14sp" />
+            android:textColor="#94A3B8"
+            android:textSize="12.5sp" />
 
+        <!-- Lingkaran Hitung Mundur 172dp dengan Ring 8dp Merah (Screen 14) -->
+        <LinearLayout
+            android:layout_width="172dp"
+            android:layout_height="172dp"
+            android:layout_marginTop="16dp"
+            android:background="@drawable/bg_sos_ring"
+            android:gravity="center"
+            android:orientation="vertical">
+
+            <TextView
+                android:id="@+id/tvCountdownNumber"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:includeFontPadding="false"
+                android:text="10"
+                android:textColor="#FCA5A5"
+                android:textSize="58sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="2dp"
+                android:text="detik lagi"
+                android:textColor="#FCA5A5"
+                android:textSize="12sp"
+                android:textStyle="bold" />
+        </LinearLayout>
+
+        <!-- Kotak Lokasi GPS & Sensor (Screen 14) -->
+        <com.google.android.material.card.MaterialCardView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16dp"
+            app:cardBackgroundColor="#1E293B"
+            app:cardCornerRadius="14dp"
+            app:cardElevation="0dp">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center_horizontal"
+                android:orientation="vertical"
+                android:paddingHorizontal="14dp"
+                android:paddingVertical="11dp">
+
+                <TextView
+                    android:id="@+id/tvSosLocationLine"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="GPS terkunci · Menyiapkan koordinat…"
+                    android:textAlignment="center"
+                    android:textColor="#F8FAFC"
+                    android:textSize="12sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:id="@+id/tvSosSensorLine"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="2dp"
+                    android:text="Alarm &amp; getar aktif"
+                    android:textAlignment="center"
+                    android:textColor="#94A3B8"
+                    android:textSize="11sp" />
+            </LinearLayout>
+        </com.google.android.material.card.MaterialCardView>
+
+        <!-- Tombol Utama Hijau: Saya Baik-Baik Saja · Batalkan -->
         <com.google.android.material.button.MaterialButton
             android:id="@+id/btnCancelSos"
             android:layout_width="match_parent"
-            android:layout_height="64dp"
-            android:layout_marginTop="20dp"
+            android:layout_height="56dp"
+            android:layout_marginTop="16dp"
             android:insetTop="0dp"
             android:insetBottom="0dp"
-            android:text="@string/btn_cancel_sos"
+            android:text="Saya Baik-Baik Saja · Batalkan"
             android:textAllCaps="false"
             android:textColor="@color/white"
-            android:textSize="16sp"
+            android:textSize="14.5sp"
             android:textStyle="bold"
             app:backgroundTint="@color/status_ok"
             app:cornerRadius="16dp" />
 
+        <!-- Tombol Merah Penuh: Kirim SOS Sekarang (Screen 14) -->
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnSendSosNow"
+            android:layout_width="match_parent"
+            android:layout_height="48dp"
+            android:layout_marginTop="10dp"
+            android:insetTop="0dp"
+            android:insetBottom="0dp"
+            android:text="Kirim SOS Sekarang"
+            android:textAllCaps="false"
+            android:textColor="@color/white"
+            android:textSize="14sp"
+            android:textStyle="bold"
+            app:backgroundTint="@color/status_sos"
+            app:cornerRadius="14dp" />
+
+        <!-- Aksi Darurat Eksternal: 112 & SMS Kontak Darurat -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -79,39 +165,44 @@
                 android:id="@+id/btnEmergencyCall112"
                 style="@style/Widget.Material3.Button.OutlinedButton"
                 android:layout_width="0dp"
-                android:layout_height="48dp"
+                android:layout_height="44dp"
                 android:layout_marginEnd="6dp"
                 android:layout_weight="1"
                 android:ellipsize="end"
+                android:insetTop="0dp"
+                android:insetBottom="0dp"
                 android:maxLines="1"
                 android:minWidth="0dp"
                 android:paddingHorizontal="8dp"
                 android:text="@string/btn_call_112"
                 android:textAllCaps="false"
-                android:textColor="@color/status_sos"
-                app:autoSizeMaxTextSize="13sp"
+                android:textColor="#FCA5A5"
+                app:autoSizeMaxTextSize="12sp"
                 app:autoSizeMinTextSize="10sp"
                 app:autoSizeTextType="uniform"
                 app:cornerRadius="12dp"
-                app:strokeColor="@color/status_sos" />
+                app:strokeColor="#7F1D1D" />
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/btnNotifyEmergencyContact"
-                style="@style/Widget.Material3.Button.TonalButton"
+                style="@style/Widget.Material3.Button.OutlinedButton"
                 android:layout_width="0dp"
-                android:layout_height="48dp"
+                android:layout_height="44dp"
                 android:layout_weight="1.35"
                 android:ellipsize="end"
+                android:insetTop="0dp"
+                android:insetBottom="0dp"
                 android:maxLines="1"
                 android:minWidth="0dp"
                 android:paddingHorizontal="8dp"
                 android:text="@string/btn_notify_contact"
                 android:textAllCaps="false"
-                android:textSize="12sp"
+                android:textColor="#CBD5E1"
                 app:autoSizeMaxTextSize="12sp"
                 app:autoSizeMinTextSize="10sp"
                 app:autoSizeTextType="uniform"
-                app:cornerRadius="12dp" />
+                app:cornerRadius="12dp"
+                app:strokeColor="#334155" />
         </LinearLayout>
     </LinearLayout>
 </com.google.android.material.card.MaterialCardView>

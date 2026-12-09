@@ -27,6 +27,7 @@ public class ProfileBottomSheet extends BottomSheetDialogFragment {
         void onSignInRequested();
         void onSignOutRequested();
         void onOpenHistoryRequested();
+        void onOpenSensorsRequested();
         void onOpenSettingsRequested();
     }
 
@@ -96,6 +97,10 @@ public class ProfileBottomSheet extends BottomSheetDialogFragment {
         view.findViewById(R.id.btnCloseProfile).setOnClickListener(v -> dismiss());
         view.findViewById(R.id.btnProfileHistory).setOnClickListener(v -> {
             if (listener != null) listener.onOpenHistoryRequested();
+            dismiss();
+        });
+        view.findViewById(R.id.btnProfileSensors).setOnClickListener(v -> {
+            if (listener != null) listener.onOpenSensorsRequested();
             dismiss();
         });
         view.findViewById(R.id.btnProfileOpenSettings).setOnClickListener(v -> {

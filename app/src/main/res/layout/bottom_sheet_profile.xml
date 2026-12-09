@@ -178,18 +178,33 @@
         app:strokeColor="@color/stroke_subtle" />
 
     <com.google.android.material.button.MaterialButton
+        android:id="@+id/btnProfileSensors"
+        style="@style/Widget.Material3.Button.OutlinedButton"
+        android:layout_width="match_parent"
+        android:layout_height="52dp"
+        android:layout_marginTop="8dp"
+        android:gravity="start|center_vertical"
+        android:text="Status 4 Sensor Perangkat (Live)"
+        android:textAllCaps="false"
+        android:textColor="@color/text_primary"
+        app:cornerRadius="14dp"
+        app:icon="@drawable/ic_my_location"
+        app:iconTint="@color/status_ok"
+        app:strokeColor="@color/stroke_subtle" />
+
+    <com.google.android.material.button.MaterialButton
         android:id="@+id/btnProfileOpenSettings"
         style="@style/Widget.Material3.Button.OutlinedButton"
         android:layout_width="match_parent"
         android:layout_height="52dp"
         android:layout_marginTop="8dp"
         android:gravity="start|center_vertical"
-        android:text="Pengaturan Aplikasi"
+        android:text="Pengaturan &amp; Lab Simulasi Offline"
         android:textAllCaps="false"
         android:textColor="@color/text_primary"
         app:cornerRadius="14dp"
         app:icon="@drawable/ic_settings"
-        app:iconTint="@color/text_secondary"
+        app:iconTint="@color/accent"
         app:strokeColor="@color/stroke_subtle" />
 
     <!-- Tombol Login / Logout -->

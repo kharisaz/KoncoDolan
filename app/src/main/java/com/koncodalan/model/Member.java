@@ -1,5 +1,8 @@
 package com.koncodalan.model;
 
+import androidx.annotation.Keep;
+
+@Keep
 public class Member {
     private String uid;
     private String name;

@@ -1,9 +1,12 @@
 package com.koncodalan.data.local;
 
 import android.content.Context;
+import androidx.annotation.NonNull;
 import androidx.room.Database;
 import androidx.room.Room;
 import androidx.room.RoomDatabase;
+import androidx.room.migration.Migration;
+import androidx.sqlite.db.SupportSQLiteDatabase;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
@@ -12,6 +15,16 @@ public abstract class AppDatabase extends RoomDatabase {
 
     private static volatile AppDatabase INSTANCE;
     public static final ExecutorService databaseWriteExecutor = Executors.newFixedThreadPool(2);
+
+    static final Migration MIGRATION_3_4 = new Migration(3, 4) {
+        @Override
+        public void migrate(@NonNull SupportSQLiteDatabase db) {
+            db.execSQL("ALTER TABLE trip_history ADD COLUMN role TEXT");
+            db.execSQL("ALTER TABLE trip_history ADD COLUMN vehicleType TEXT");
+            db.execSQL("ALTER TABLE trip_history ADD COLUMN hazardCount INTEGER NOT NULL DEFAULT 0");
+            db.execSQL("ALTER TABLE trip_history ADD COLUMN aiDebriefJson TEXT");
+        }
+    };
 
     public abstract TripHistoryDao tripHistoryDao();
 
@@ -23,7 +36,10 @@ public abstract class AppDatabase extends RoomDatabase {
                             context.getApplicationContext(),
                             AppDatabase.class,
                             "koncodalan_db"
-                    ).fallbackToDestructiveMigration().build();
+                    )
+                            .addMigrations(MIGRATION_3_4)
+                            .fallbackToDestructiveMigrationFrom(1, 2)
+                            .build();
                 }
             }
         }

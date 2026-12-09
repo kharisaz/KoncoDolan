@@ -10,6 +10,1068 @@
         android:layout_width="match_parent"
         android:layout_height="match_parent" />
 
+    <!-- Lapis 1B: TAB 2 — Halaman Konvoi (Screen 5) -->
+    <androidx.core.widget.NestedScrollView
+        android:id="@+id/layoutConvoyTabPage"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="@color/surface_bg"
+        android:clickable="true"
+        android:clipToPadding="false"
+        android:focusable="true"
+        android:paddingTop="44dp"
+        android:paddingBottom="116dp"
+        android:visibility="gone">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:paddingHorizontal="16dp">
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Konvoi"
+                android:textColor="@color/text_primary"
+                android:textSize="26sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="2dp"
+                android:text="Jalan bareng, tetap bersama."
+                android:textColor="@color/text_secondary"
+                android:textSize="13sp" />
+
+            <!-- Hero Card: Mulai Konvoi Baru -->
+            <com.google.android.material.card.MaterialCardView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="16dp"
+                app:cardBackgroundColor="@color/primary"
+                app:cardCornerRadius="26dp"
+                app:cardElevation="4dp">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:padding="20dp">
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="Mulai konvoi baru"
+                        android:textColor="@color/on_primary_btn"
+                        android:textSize="20sp"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="6dp"
+                        android:text="Tentukan tujuan, jenis kendaraan, dan batas jarak pisah. Bagikan kode ke rombongan."
+                        android:textColor="@color/primary_container"
+                        android:textSize="13sp" />
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btnConvoyMode"
+                        style="@style/Widget.Material3.Button.TonalButton"
+                        android:layout_width="match_parent"
+                        android:layout_height="50dp"
+                        android:layout_marginTop="16dp"
+                        android:insetTop="0dp"
+                        android:insetBottom="0dp"
+                        android:text="Buat Konvoi"
+                        android:textAllCaps="false"
+                        android:textColor="@color/on_primary_container"
+                        android:textSize="14sp"
+                        android:textStyle="bold"
+                        app:backgroundTint="@color/primary_container"
+                        app:cornerRadius="14dp"
+                        app:icon="@drawable/ic_navigation"
+                        app:iconGravity="textStart"
+                        app:iconPadding="8dp"
+                        app:iconTint="@color/primary" />
+                </LinearLayout>
+            </com.google.android.material.card.MaterialCardView>
+
+            <!-- Card Gabung dengan Kode (Inline 6-karakter input) -->
+            <com.google.android.material.card.MaterialCardView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="14dp"
+                app:cardBackgroundColor="@color/surface_card"
+                app:cardCornerRadius="20dp"
+                app:cardElevation="0dp"
+                app:strokeColor="@color/stroke_subtle"
+                app:strokeWidth="1dp">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:padding="16dp">
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="Punya kode room?"
+                        android:textColor="@color/text_primary"
+                        android:textSize="15sp"
+                        android:textStyle="bold" />
+
+                    <com.google.android.material.textfield.TextInputLayout
+                        style="@style/Widget.Material3.TextInputLayout.OutlinedBox"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="10dp"
+                        android:hint="Masukkan 6 karakter kode (mis. K7P3QX)"
+                        app:boxBackgroundColor="@color/surface_subtle"
+                        app:boxCornerRadiusBottomEnd="14dp"
+                        app:boxCornerRadiusBottomStart="14dp"
+                        app:boxCornerRadiusTopEnd="14dp"
+                        app:boxCornerRadiusTopStart="14dp">
+
+                        <com.google.android.material.textfield.TextInputEditText
+                            android:id="@+id/etTabJoinCode"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:gravity="center"
+                            android:inputType="textCapCharacters|textNoSuggestions"
+                            android:letterSpacing="0.25"
+                            android:maxLength="8"
+                            android:maxLines="1"
+                            android:textColor="@color/text_primary"
+                            android:textSize="18sp"
+                            android:textStyle="bold" />
+                    </com.google.android.material.textfield.TextInputLayout>
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btnJoinShortcut"
+                        style="@style/Widget.Material3.Button.OutlinedButton"
+                        android:layout_width="match_parent"
+                        android:layout_height="48dp"
+                        android:layout_marginTop="12dp"
+                        android:insetTop="0dp"
+                        android:insetBottom="0dp"
+                        android:text="Gabung"
+                        android:textAllCaps="false"
+                        android:textColor="@color/text_primary"
+                        android:textSize="14sp"
+                        android:textStyle="bold"
+                        app:backgroundTint="@color/surface_card"
+                        app:cornerRadius="14dp"
+                        app:strokeColor="@color/stroke_subtle" />
+                </LinearLayout>
+            </com.google.android.material.card.MaterialCardView>
+
+            <!-- Card Konvoi Terakhir (Live dari Room DB) -->
+            <com.google.android.material.card.MaterialCardView
+                android:id="@+id/cardTabLastConvoy"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="14dp"
+                android:clickable="true"
+                android:focusable="true"
+                android:visibility="gone"
+                app:cardBackgroundColor="@color/surface_card"
+                app:cardCornerRadius="20dp"
+                app:cardElevation="0dp"
+                app:strokeColor="@color/stroke_subtle"
+                app:strokeWidth="1dp">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal"
+                    android:padding="14dp">
+
+                    <FrameLayout
+                        android:layout_width="40dp"
+                        android:layout_height="40dp"
+                        android:background="@drawable/bg_circle_primary">
+
+                        <ImageView
+                            android:layout_width="20dp"
+                            android:layout_height="20dp"
+                            android:layout_gravity="center"
+                            android:contentDescription="Riwayat terakhir"
+                            android:src="@drawable/ic_history"
+                            app:tint="@color/primary" />
+                    </FrameLayout>
+
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="12dp"
+                        android:layout_weight="1"
+                        android:orientation="vertical">
+
+                        <TextView
+                            android:id="@+id/tvTabLastConvoyTitle"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:ellipsize="end"
+                            android:maxLines="1"
+                            android:text="Konvoi Terakhir"
+                            android:textColor="@color/text_primary"
+                            android:textSize="14sp"
+                            android:textStyle="bold" />
+
+                        <TextView
+                            android:id="@+id/tvTabLastConvoyMeta"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="2dp"
+                            android:text="0 km • 0 anggota"
+                            android:textColor="@color/text_secondary"
+                            android:textSize="12sp" />
+                    </LinearLayout>
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="Story →"
+                        android:textColor="@color/primary"
+                        android:textSize="12sp"
+                        android:textStyle="bold" />
+                </LinearLayout>
+            </com.google.android.material.card.MaterialCardView>
+        </LinearLayout>
+    </androidx.core.widget.NestedScrollView>
+
+    <!-- Lapis 1C: TAB 3 — Halaman Riwayat & Ringkasan (Screen 15 — Tanpa Skor) -->
+    <androidx.core.widget.NestedScrollView
+        android:id="@+id/layoutHistoryTabPage"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="@color/surface_bg"
+        android:clickable="true"
+        android:clipToPadding="false"
+        android:focusable="true"
+        android:paddingTop="44dp"
+        android:paddingBottom="116dp"
+        android:visibility="gone">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:paddingHorizontal="16dp">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <TextView
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:text="Riwayat"
+                    android:textColor="@color/text_primary"
+                    android:textSize="26sp"
+                    android:textStyle="bold" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnTabOpenFullHistory"
+                    style="@style/Widget.Material3.Button.TextButton"
+                    android:layout_width="wrap_content"
+                    android:layout_height="40dp"
+                    android:text="Lihat Semua"
+                    android:textAllCaps="false"
+                    android:textColor="@color/primary"
+                    android:textSize="13sp"
+                    android:textStyle="bold" />
+            </LinearLayout>
+
+            <!-- Empty State -->
+            <com.google.android.material.card.MaterialCardView
+                android:id="@+id/cardTabHistoryEmpty"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="14dp"
+                app:cardBackgroundColor="@color/surface_card"
+                app:cardCornerRadius="20dp"
+                app:cardElevation="0dp"
+                app:strokeColor="@color/stroke_subtle"
+                app:strokeWidth="1dp">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:gravity="center"
+                    android:orientation="vertical"
+                    android:padding="24dp">
+
+                    <ImageView
+                        android:layout_width="36dp"
+                        android:layout_height="36dp"
+                        android:contentDescription="Kosong"
+                        android:src="@drawable/ic_history"
+                        app:tint="@color/text_secondary" />
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="10dp"
+                        android:text="Belum ada perjalanan tersimpan"
+                        android:textColor="@color/text_primary"
+                        android:textSize="15sp"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="4dp"
+                        android:gravity="center"
+                        android:text="Selesaikan perjalanan atau konvoi untuk melihat ringkasan dan kartu Story di sini."
+                        android:textColor="@color/text_secondary"
+                        android:textSize="12sp" />
+                </LinearLayout>
+            </com.google.android.material.card.MaterialCardView>
+
+            <!-- Featured Latest Trip Card (Fakta Nyata + Tombol Kartu Story) -->
+            <com.google.android.material.card.MaterialCardView
+                android:id="@+id/cardTabLatestTrip"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="14dp"
+                android:visibility="gone"
+                app:cardBackgroundColor="@color/surface_card"
+                app:cardCornerRadius="20dp"
+                app:cardElevation="4dp"
+                app:strokeColor="@color/stroke_subtle"
+                app:strokeWidth="1dp">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:padding="16dp">
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal">
+
+                        <LinearLayout
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:orientation="vertical">
+
+                            <TextView
+                                android:id="@+id/tvTabTripDest"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:ellipsize="end"
+                                android:maxLines="1"
+                                android:text="Tujuan Terakhir"
+                                android:textColor="@color/text_primary"
+                                android:textSize="17sp"
+                                android:textStyle="bold" />
+
+                            <TextView
+                                android:id="@+id/tvTabTripMeta"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="2dp"
+                                android:text="Tanggal • Motor"
+                                android:textColor="@color/text_secondary"
+                                android:textSize="11sp" />
+                        </LinearLayout>
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:background="@drawable/bg_pill_badge"
+                            android:backgroundTint="@color/status_ok_container"
+                            android:paddingHorizontal="10dp"
+                            android:paddingVertical="4dp"
+                            android:text="Selesai"
+                            android:textColor="@color/status_ok"
+                            android:textSize="11sp"
+                            android:textStyle="bold" />
+                    </LinearLayout>
+
+                    <!-- 4 Statistik Strip -->
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="12dp"
+                        android:background="@drawable/bg_seg_container"
+                        android:orientation="horizontal"
+                        android:padding="12dp">
+
+                        <LinearLayout
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:gravity="center"
+                            android:orientation="vertical">
+
+                            <TextView
+                                android:id="@+id/tvTabTripDist"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:text="0 km"
+                                android:textColor="@color/text_primary"
+                                android:textSize="13sp"
+                                android:textStyle="bold" />
+
+                            <TextView
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:text="Jarak"
+                                android:textColor="@color/text_secondary"
+                                android:textSize="10sp" />
+                        </LinearLayout>
+
+                        <LinearLayout
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:gravity="center"
+                            android:orientation="vertical">
+
+                            <TextView
+                                android:id="@+id/tvTabTripDur"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:text="0 mnt"
+                                android:textColor="@color/text_primary"
+                                android:textSize="13sp"
+                                android:textStyle="bold" />
+
+                            <TextView
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:text="Durasi"
+                                android:textColor="@color/text_secondary"
+                                android:textSize="10sp" />
+                        </LinearLayout>
+
+                        <LinearLayout
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:gravity="center"
+                            android:orientation="vertical">
+
+                            <TextView
+                                android:id="@+id/tvTabTripAvg"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:text="0 km/j"
+                                android:textColor="@color/text_primary"
+                                android:textSize="13sp"
+                                android:textStyle="bold" />
+
+                            <TextView
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:text="Rata²"
+                                android:textColor="@color/text_secondary"
+                                android:textSize="10sp" />
+                        </LinearLayout>
+
+                        <LinearLayout
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:gravity="center"
+                            android:orientation="vertical">
+
+                            <TextView
+                                android:id="@+id/tvTabTripMax"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:text="0 km/j"
+                                android:textColor="@color/text_primary"
+                                android:textSize="13sp"
+                                android:textStyle="bold" />
+
+                            <TextView
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:text="Maks"
+                                android:textColor="@color/text_secondary"
+                                android:textSize="10sp" />
+                        </LinearLayout>
+                    </LinearLayout>
+
+                    <!-- Chips Fakta Nyata -->
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="10dp"
+                        android:orientation="horizontal">
+
+                        <TextView
+                            android:id="@+id/tvTabTripSos"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginEnd="6dp"
+                            android:background="@drawable/bg_pill_badge"
+                            android:backgroundTint="@color/status_ok_container"
+                            android:paddingHorizontal="10dp"
+                            android:paddingVertical="4dp"
+                            android:text="0 SOS"
+                            android:textColor="@color/status_ok"
+                            android:textSize="11sp"
+                            android:textStyle="bold" />
+
+                        <TextView
+                            android:id="@+id/tvTabTripHazards"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginEnd="6dp"
+                            android:background="@drawable/bg_pill_badge"
+                            android:backgroundTint="@color/status_warning_container"
+                            android:paddingHorizontal="10dp"
+                            android:paddingVertical="4dp"
+                            android:text="0 Hambatan"
+                            android:textColor="@color/status_warning"
+                            android:textSize="11sp"
+                            android:textStyle="bold" />
+
+                        <TextView
+                            android:id="@+id/tvTabTripStops"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:background="@drawable/bg_pill_badge"
+                            android:paddingHorizontal="10dp"
+                            android:paddingVertical="4dp"
+                            android:text="Langsung"
+                            android:textColor="@color/primary"
+                            android:textSize="11sp"
+                            android:textStyle="bold" />
+                    </LinearLayout>
+
+                    <!-- Ringkasan Singkat AI (Screen 15) -->
+                    <LinearLayout
+                        android:id="@+id/cardTabTripAiNote"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="10dp"
+                        android:background="@drawable/bg_pill_badge"
+                        android:backgroundTint="@color/primary_container"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal"
+                        android:paddingHorizontal="12dp"
+                        android:paddingVertical="9dp">
+
+                        <ImageView
+                            android:layout_width="16dp"
+                            android:layout_height="16dp"
+                            android:contentDescription="Ringkasan perjalanan"
+                            android:src="@drawable/ic_navigation"
+                            app:tint="@color/primary" />
+
+                        <TextView
+                            android:id="@+id/tvTabTripAiNote"
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_marginStart="8dp"
+                            android:layout_weight="1"
+                            android:text="Formasi stabil sepanjang perjalanan dengan koordinasi rapi."
+                            android:textColor="@color/on_primary_container"
+                            android:textSize="11sp" />
+                    </LinearLayout>
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btnTabOpenStoryCard"
+                        android:layout_width="match_parent"
+                        android:layout_height="46dp"
+                        android:layout_marginTop="12dp"
+                        android:insetTop="0dp"
+                        android:insetBottom="0dp"
+                        android:text="Lihat &amp; Bagikan Kartu Story"
+                        android:textAllCaps="false"
+                        android:textColor="@color/on_primary_btn"
+                        android:textSize="13sp"
+                        android:textStyle="bold"
+                        app:backgroundTint="@color/primary"
+                        app:cornerRadius="14dp"
+                        app:icon="@drawable/ic_share"
+                        app:iconGravity="textStart"
+                        app:iconPadding="6dp"
+                        app:iconSize="16dp"
+                        app:iconTint="@color/on_primary_btn" />
+                </LinearLayout>
+            </com.google.android.material.card.MaterialCardView>
+
+            <TextView
+                android:id="@+id/tvTabEarlierHeader"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="18dp"
+                android:text="Perjalanan Sebelumnya"
+                android:textColor="@color/text_secondary"
+                android:textSize="13sp"
+                android:textStyle="bold"
+                android:visibility="gone" />
+
+            <LinearLayout
+                android:id="@+id/layoutTabEarlierTrips"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:orientation="vertical" />
+        </LinearLayout>
+    </androidx.core.widget.NestedScrollView>
+
+    <!-- Lapis 1D: TAB 4 — Halaman Profil, Pengaturan & 4 Sensor Live (Screen 16) -->
+    <androidx.core.widget.NestedScrollView
+        android:id="@+id/layoutProfileTabPage"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="@color/surface_bg"
+        android:clickable="true"
+        android:clipToPadding="false"
+        android:focusable="true"
+        android:paddingTop="44dp"
+        android:paddingBottom="116dp"
+        android:visibility="gone">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:paddingHorizontal="16dp">
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Profil &amp; Pengaturan"
+                android:textColor="@color/text_primary"
+                android:textSize="24sp"
+                android:textStyle="bold" />
+
+            <!-- Card Akun Google -->
+            <com.google.android.material.card.MaterialCardView
+                android:id="@+id/cardTabAccount"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="14dp"
+                android:clickable="true"
+                android:focusable="true"
+                app:cardBackgroundColor="@color/surface_card"
+                app:cardCornerRadius="20dp"
+                app:cardElevation="0dp"
+                app:strokeColor="@color/stroke_subtle"
+                app:strokeWidth="1dp">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal"
+                    android:padding="14dp">
+
+                    <com.google.android.material.card.MaterialCardView
+                        android:layout_width="46dp"
+                        android:layout_height="46dp"
+                        app:cardBackgroundColor="@color/primary"
+                        app:cardCornerRadius="23dp"
+                        app:cardElevation="0dp">
+
+                        <TextView
+                            android:id="@+id/tvTabProfileInitials"
+                            android:layout_width="match_parent"
+                            android:layout_height="match_parent"
+                            android:gravity="center"
+                            android:text="KD"
+                            android:textColor="@color/on_primary_btn"
+                            android:textSize="17sp"
+                            android:textStyle="bold" />
+                    </com.google.android.material.card.MaterialCardView>
+
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="12dp"
+                        android:layout_weight="1"
+                        android:orientation="vertical">
+
+                        <TextView
+                            android:id="@+id/tvTabProfileName"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:ellipsize="end"
+                            android:maxLines="1"
+                            android:text="Pengguna Tamu"
+                            android:textColor="@color/text_primary"
+                            android:textSize="15sp"
+                            android:textStyle="bold" />
+
+                        <TextView
+                            android:id="@+id/tvTabProfileEmail"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="2dp"
+                            android:ellipsize="end"
+                            android:maxLines="1"
+                            android:text="Ketuk untuk masuk dengan Google"
+                            android:textColor="@color/text_secondary"
+                            android:textSize="12sp" />
+                    </LinearLayout>
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="Akun ›"
+                        android:textColor="@color/primary"
+                        android:textSize="12sp"
+                        android:textStyle="bold" />
+                </LinearLayout>
+            </com.google.android.material.card.MaterialCardView>
+
+            <!-- Card Tema Peta Inline (Auto | Terang | Gelap) -->
+            <com.google.android.material.card.MaterialCardView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                app:cardBackgroundColor="@color/surface_card"
+                app:cardCornerRadius="20dp"
+                app:cardElevation="0dp"
+                app:strokeColor="@color/stroke_subtle"
+                app:strokeWidth="1dp">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:padding="14dp">
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="Tema Peta (Sensor Cahaya)"
+                        android:textColor="@color/text_primary"
+                        android:textSize="13sp"
+                        android:textStyle="bold" />
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="10dp"
+                        android:background="@drawable/bg_seg_container"
+                        android:orientation="horizontal"
+                        android:padding="4dp">
+
+                        <TextView
+                            android:id="@+id/btnTabThemeAuto"
+                            android:layout_width="0dp"
+                            android:layout_height="38dp"
+                            android:layout_weight="1"
+                            android:background="@drawable/bg_seg_active"
+                            android:clickable="true"
+                            android:focusable="true"
+                            android:gravity="center"
+                            android:text="Auto"
+                            android:textColor="@color/primary"
+                            android:textSize="12sp"
+                            android:textStyle="bold" />
+
+                        <TextView
+                            android:id="@+id/btnTabThemeDay"
+                            android:layout_width="0dp"
+                            android:layout_height="38dp"
+                            android:layout_weight="1"
+                            android:clickable="true"
+                            android:focusable="true"
+                            android:gravity="center"
+                            android:text="Terang"
+                            android:textColor="@color/text_secondary"
+                            android:textSize="12sp"
+                            android:textStyle="bold" />
+
+                        <TextView
+                            android:id="@+id/btnTabThemeNight"
+                            android:layout_width="0dp"
+                            android:layout_height="38dp"
+                            android:layout_weight="1"
+                            android:clickable="true"
+                            android:focusable="true"
+                            android:gravity="center"
+                            android:text="Gelap"
+                            android:textColor="@color/text_secondary"
+                            android:textSize="12sp"
+                            android:textStyle="bold" />
+                    </LinearLayout>
+                </LinearLayout>
+            </com.google.android.material.card.MaterialCardView>
+
+            <!-- Card Status 4 Sensor Live (Grid 2x2) -->
+            <com.google.android.material.card.MaterialCardView
+                android:id="@+id/cardTabSensors"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:clickable="true"
+                android:focusable="true"
+                app:cardBackgroundColor="@color/surface_card"
+                app:cardCornerRadius="20dp"
+                app:cardElevation="0dp"
+                app:strokeColor="@color/stroke_subtle"
+                app:strokeWidth="1dp">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:padding="14dp">
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal">
+
+                        <TextView
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:text="Status 4 Sensor"
+                            android:textColor="@color/text_primary"
+                            android:textSize="13sp"
+                            android:textStyle="bold" />
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:background="@drawable/bg_pill_badge"
+                            android:backgroundTint="@color/status_ok_container"
+                            android:paddingHorizontal="9dp"
+                            android:paddingVertical="3dp"
+                            android:text="Semua Aktif"
+                            android:textColor="@color/status_ok"
+                            android:textSize="10sp"
+                            android:textStyle="bold" />
+                    </LinearLayout>
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="10dp"
+                        android:orientation="horizontal">
+
+                        <LinearLayout
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_marginEnd="6dp"
+                            android:layout_weight="1"
+                            android:background="@drawable/bg_seg_container"
+                            android:orientation="vertical"
+                            android:padding="11dp">
+
+                            <TextView
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:text="GPS &amp; Speed"
+                                android:textColor="@color/primary"
+                                android:textSize="11sp"
+                                android:textStyle="bold" />
+
+                            <TextView
+                                android:id="@+id/tvTabSensorGps"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="2dp"
+                                android:text="0 km/j • Aktif"
+                                android:textColor="@color/text_secondary"
+                                android:textSize="11sp" />
+                        </LinearLayout>
+
+                        <LinearLayout
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_marginStart="6dp"
+                            android:layout_weight="1"
+                            android:background="@drawable/bg_seg_container"
+                            android:orientation="vertical"
+                            android:padding="11dp">
+
+                            <TextView
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:text="Crash Sensor"
+                                android:textColor="@color/primary"
+                                android:textSize="11sp"
+                                android:textStyle="bold" />
+
+                            <TextView
+                                android:id="@+id/tvTabSensorCrash"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="2dp"
+                                android:text="Siaga (≥15 km/j)"
+                                android:textColor="@color/text_secondary"
+                                android:textSize="11sp" />
+                        </LinearLayout>
+                    </LinearLayout>
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="8dp"
+                        android:orientation="horizontal">
+
+                        <LinearLayout
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_marginEnd="6dp"
+                            android:layout_weight="1"
+                            android:background="@drawable/bg_seg_container"
+                            android:orientation="vertical"
+                            android:padding="11dp">
+
+                            <TextView
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:text="Sensor Cahaya"
+                                android:textColor="@color/accent"
+                                android:textSize="11sp"
+                                android:textStyle="bold" />
+
+                            <TextView
+                                android:id="@+id/tvTabSensorLight"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="2dp"
+                                android:text="Auto Lux"
+                                android:textColor="@color/text_secondary"
+                                android:textSize="11sp" />
+                        </LinearLayout>
+
+                        <LinearLayout
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_marginStart="6dp"
+                            android:layout_weight="1"
+                            android:background="@drawable/bg_seg_container"
+                            android:orientation="vertical"
+                            android:padding="11dp">
+
+                            <TextView
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:text="Kompas"
+                                android:textColor="@color/primary"
+                                android:textSize="11sp"
+                                android:textStyle="bold" />
+
+                            <TextView
+                                android:id="@+id/tvTabSensorCompass"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="2dp"
+                                android:text="0° Utara"
+                                android:textColor="@color/text_secondary"
+                                android:textSize="11sp" />
+                        </LinearLayout>
+                    </LinearLayout>
+                </LinearLayout>
+            </com.google.android.material.card.MaterialCardView>
+
+            <!-- Card Lab Simulasi Offline (Warm Brass) -->
+            <com.google.android.material.card.MaterialCardView
+                android:id="@+id/cardTabSimLab"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:clickable="true"
+                android:focusable="true"
+                app:cardBackgroundColor="@color/accent_container"
+                app:cardCornerRadius="20dp"
+                app:cardElevation="0dp"
+                app:strokeColor="@color/accent"
+                app:strokeWidth="1dp">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal"
+                    android:padding="14dp">
+
+                    <FrameLayout
+                        android:layout_width="38dp"
+                        android:layout_height="38dp"
+                        android:background="@drawable/bg_seg_active">
+
+                        <ImageView
+                            android:layout_width="20dp"
+                            android:layout_height="20dp"
+                            android:layout_gravity="center"
+                            android:contentDescription="Lab Simulasi"
+                            android:src="@drawable/ic_navigation"
+                            app:tint="@color/accent" />
+                    </FrameLayout>
+
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="12dp"
+                        android:layout_weight="1"
+                        android:orientation="vertical">
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="Lab Simulasi Offline"
+                            android:textColor="@color/on_accent_container"
+                            android:textSize="14sp"
+                            android:textStyle="bold" />
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="1dp"
+                            android:text="Uji konvoi, gap &amp; SOS tanpa GPS / Firebase"
+                            android:textColor="@color/on_accent_container"
+                            android:textSize="11sp" />
+                    </LinearLayout>
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="Buka ›"
+                        android:textColor="@color/accent"
+                        android:textSize="12sp"
+                        android:textStyle="bold" />
+                </LinearLayout>
+            </com.google.android.material.card.MaterialCardView>
+
+            <!-- Tombol Pengaturan Lengkap (Kontak Darurat, Batas Pisah, Cache) -->
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnSettings"
+                style="@style/Widget.Material3.Button.OutlinedButton"
+                android:layout_width="match_parent"
+                android:layout_height="50dp"
+                android:layout_marginTop="12dp"
+                android:gravity="start|center_vertical"
+                android:text="Pengaturan Lainnya (Kontak SOS, Jarak Pisah, Cache)"
+                android:textAllCaps="false"
+                android:textColor="@color/text_primary"
+                android:textSize="13sp"
+                android:textStyle="bold"
+                app:backgroundTint="@color/surface_card"
+                app:cornerRadius="16dp"
+                app:icon="@drawable/ic_settings"
+                app:iconTint="@color/text_secondary"
+                app:strokeColor="@color/stroke_subtle" />
+        </LinearLayout>
+    </androidx.core.widget.NestedScrollView>
+
     <!-- Area Atas: Search + Quick POI / Next-Turn + Status Pill -->
     <LinearLayout
         android:id="@+id/overlayTop"
@@ -92,9 +1154,9 @@
             android:id="@+id/layoutSearchBar"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            app:cardBackgroundColor="@color/surface_card_translucent"
-            app:cardCornerRadius="16dp"
-            app:cardElevation="2dp"
+            app:cardBackgroundColor="@color/surface_card"
+            app:cardCornerRadius="20dp"
+            app:cardElevation="6dp"
             app:strokeColor="@color/stroke_subtle"
             app:strokeWidth="1dp">
 
@@ -104,8 +1166,8 @@
                 android:gravity="center_vertical"
                 android:orientation="horizontal"
                 android:paddingVertical="4dp"
-                android:paddingStart="12dp"
-                android:paddingEnd="6dp">
+                android:paddingStart="14dp"
+                android:paddingEnd="8dp">
 
                 <ImageView
                     android:id="@+id/btnSearch"
@@ -122,7 +1184,7 @@
                     android:id="@+id/etSearchDestination"
                     android:layout_width="0dp"
                     android:layout_height="46dp"
-                    android:layout_marginHorizontal="4dp"
+                    android:layout_marginHorizontal="6dp"
                     android:layout_weight="1"
                     android:background="@null"
                     android:hint="@string/hint_search_destination"
@@ -134,36 +1196,35 @@
                     android:textSize="14sp" />
 
                 <com.google.android.material.button.MaterialButton
-                    android:id="@+id/btnSettings"
+                    android:id="@+id/btnClearSearch"
                     style="@style/Widget.Material3.Button.IconButton"
-                    android:layout_width="44dp"
-                    android:layout_height="44dp"
-                    android:contentDescription="Pengaturan aplikasi"
-                    android:tooltipText="Pengaturan"
-                    app:icon="@drawable/ic_settings"
-                    app:iconSize="20dp"
+                    android:layout_width="36dp"
+                    android:layout_height="36dp"
+                    android:contentDescription="@string/action_close"
+                    android:visibility="gone"
+                    app:icon="@drawable/ic_close"
+                    app:iconSize="18dp"
                     app:iconTint="@color/text_secondary" />
 
                 <com.google.android.material.button.MaterialButton
-                    android:id="@+id/btnAccount"
+                    android:id="@+id/btnSearchMic"
                     style="@style/Widget.Material3.Button.UnelevatedButton"
-                    android:layout_width="42dp"
-                    android:layout_height="42dp"
-                    android:contentDescription="@string/cd_account_btn"
+                    android:layout_width="40dp"
+                    android:layout_height="40dp"
+                    android:contentDescription="AI Co-Pilot Suara"
                     android:insetLeft="0dp"
                     android:insetTop="0dp"
                     android:insetRight="0dp"
                     android:insetBottom="0dp"
-                    android:minWidth="42dp"
+                    android:minWidth="40dp"
                     android:padding="0dp"
-                    android:tooltipText="Profil Akun Google"
-                    app:backgroundTint="@color/primary"
-                    app:cornerRadius="12dp"
-                    app:icon="@drawable/ic_person"
+                    app:backgroundTint="@color/primary_container"
+                    app:cornerRadius="999dp"
+                    app:icon="@drawable/ic_mic"
                     app:iconGravity="textStart"
                     app:iconPadding="0dp"
-                    app:iconSize="20dp"
-                    app:iconTint="@color/on_primary_btn" />
+                    app:iconSize="19dp"
+                    app:iconTint="@color/primary" />
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
 
@@ -188,12 +1249,14 @@
                 android:paddingVertical="6dp" />
         </com.google.android.material.card.MaterialCardView>
 
-        <!-- Mode Reguler: Quick POI Pill Chips (Sleek 1dp Border + Active Royal Indigo State) -->
+        <!-- Mode Reguler: Quick POI Pill Chips dengan Lingkaran Ikon Berwarna (Screen 1) -->
         <HorizontalScrollView
             android:id="@+id/layoutQuickPoi"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="6dp"
+            android:layout_marginTop="8dp"
+            android:clipToPadding="false"
+            android:paddingVertical="2dp"
             android:scrollbars="none">
 
             <LinearLayout
@@ -201,140 +1264,281 @@
                 android:layout_height="wrap_content"
                 android:orientation="horizontal">
 
-                <com.google.android.material.button.MaterialButton
+                <!-- SPBU -->
+                <com.google.android.material.card.MaterialCardView
                     android:id="@+id/chipQuickSpbu"
-                    style="@style/Widget.Material3.Button.OutlinedButton"
                     android:layout_width="wrap_content"
-                    android:layout_height="44dp"
-                    android:layout_marginEnd="6dp"
-                    android:insetTop="4dp"
-                    android:insetBottom="4dp"
-                    android:minWidth="48dp"
-                    android:paddingHorizontal="13dp"
-                    android:text="@string/poi_spbu"
-                    android:textAllCaps="false"
-                    android:textColor="@color/text_primary"
-                    android:textSize="12sp"
-                    android:textStyle="bold"
-                    app:backgroundTint="@color/surface_card_translucent"
-                    app:cornerRadius="999dp"
-                    app:icon="@drawable/ic_gas"
-                    app:iconPadding="5dp"
-                    app:iconSize="15dp"
-                    app:iconTint="@color/status_sos"
+                    android:layout_height="40dp"
+                    android:layout_marginEnd="8dp"
+                    android:clickable="true"
+                    android:focusable="true"
+                    app:cardBackgroundColor="@color/surface_card"
+                    app:cardCornerRadius="999dp"
+                    app:cardElevation="3dp"
                     app:strokeColor="@color/stroke_subtle"
-                    app:strokeWidth="1dp" />
+                    app:strokeWidth="1dp">
 
-                <com.google.android.material.button.MaterialButton
+                    <LinearLayout
+                        android:layout_width="wrap_content"
+                        android:layout_height="match_parent"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal"
+                        android:paddingStart="6dp"
+                        android:paddingEnd="14dp">
+
+                        <FrameLayout
+                            android:layout_width="28dp"
+                            android:layout_height="28dp"
+                            android:background="@drawable/bg_circle_accent">
+
+                            <ImageView
+                                android:layout_width="15dp"
+                                android:layout_height="15dp"
+                                android:layout_gravity="center"
+                                android:contentDescription="@string/poi_spbu"
+                                android:src="@drawable/ic_gas"
+                                app:tint="@color/accent" />
+                        </FrameLayout>
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginStart="8dp"
+                            android:text="@string/poi_spbu"
+                            android:textColor="@color/text_primary"
+                            android:textSize="12sp"
+                            android:textStyle="bold" />
+                    </LinearLayout>
+                </com.google.android.material.card.MaterialCardView>
+
+                <!-- Masjid -->
+                <com.google.android.material.card.MaterialCardView
                     android:id="@+id/chipQuickMasjid"
-                    style="@style/Widget.Material3.Button.OutlinedButton"
                     android:layout_width="wrap_content"
-                    android:layout_height="44dp"
-                    android:layout_marginEnd="6dp"
-                    android:insetTop="4dp"
-                    android:insetBottom="4dp"
-                    android:minWidth="48dp"
-                    android:paddingHorizontal="13dp"
-                    android:text="@string/poi_masjid"
-                    android:textAllCaps="false"
-                    android:textColor="@color/text_primary"
-                    android:textSize="12sp"
-                    android:textStyle="bold"
-                    app:backgroundTint="@color/surface_card_translucent"
-                    app:cornerRadius="999dp"
-                    app:icon="@drawable/ic_mosque"
-                    app:iconPadding="5dp"
-                    app:iconSize="15dp"
-                    app:iconTint="@color/primary"
+                    android:layout_height="40dp"
+                    android:layout_marginEnd="8dp"
+                    android:clickable="true"
+                    android:focusable="true"
+                    app:cardBackgroundColor="@color/surface_card"
+                    app:cardCornerRadius="999dp"
+                    app:cardElevation="3dp"
                     app:strokeColor="@color/stroke_subtle"
-                    app:strokeWidth="1dp" />
+                    app:strokeWidth="1dp">
 
-                <com.google.android.material.button.MaterialButton
+                    <LinearLayout
+                        android:layout_width="wrap_content"
+                        android:layout_height="match_parent"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal"
+                        android:paddingStart="6dp"
+                        android:paddingEnd="14dp">
+
+                        <FrameLayout
+                            android:layout_width="28dp"
+                            android:layout_height="28dp"
+                            android:background="@drawable/bg_circle_ok">
+
+                            <ImageView
+                                android:layout_width="15dp"
+                                android:layout_height="15dp"
+                                android:layout_gravity="center"
+                                android:contentDescription="@string/poi_masjid"
+                                android:src="@drawable/ic_mosque"
+                                app:tint="@color/status_ok" />
+                        </FrameLayout>
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginStart="8dp"
+                            android:text="@string/poi_masjid"
+                            android:textColor="@color/text_primary"
+                            android:textSize="12sp"
+                            android:textStyle="bold" />
+                    </LinearLayout>
+                </com.google.android.material.card.MaterialCardView>
+
+                <!-- Rest Area -->
+                <com.google.android.material.card.MaterialCardView
                     android:id="@+id/chipQuickRest"
-                    style="@style/Widget.Material3.Button.OutlinedButton"
                     android:layout_width="wrap_content"
-                    android:layout_height="44dp"
-                    android:layout_marginEnd="6dp"
-                    android:insetTop="4dp"
-                    android:insetBottom="4dp"
-                    android:minWidth="48dp"
-                    android:paddingHorizontal="13dp"
-                    android:text="@string/poi_rest_area"
-                    android:textAllCaps="false"
-                    android:textColor="@color/text_primary"
-                    android:textSize="12sp"
-                    android:textStyle="bold"
-                    app:backgroundTint="@color/surface_card_translucent"
-                    app:cornerRadius="999dp"
-                    app:icon="@drawable/ic_rest"
-                    app:iconPadding="5dp"
-                    app:iconSize="15dp"
-                    app:iconTint="@color/accent"
+                    android:layout_height="40dp"
+                    android:layout_marginEnd="8dp"
+                    android:clickable="true"
+                    android:focusable="true"
+                    app:cardBackgroundColor="@color/surface_card"
+                    app:cardCornerRadius="999dp"
+                    app:cardElevation="3dp"
                     app:strokeColor="@color/stroke_subtle"
-                    app:strokeWidth="1dp" />
+                    app:strokeWidth="1dp">
 
-                <com.google.android.material.button.MaterialButton
+                    <LinearLayout
+                        android:layout_width="wrap_content"
+                        android:layout_height="match_parent"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal"
+                        android:paddingStart="6dp"
+                        android:paddingEnd="14dp">
+
+                        <FrameLayout
+                            android:layout_width="28dp"
+                            android:layout_height="28dp"
+                            android:background="@drawable/bg_circle_primary">
+
+                            <ImageView
+                                android:layout_width="15dp"
+                                android:layout_height="15dp"
+                                android:layout_gravity="center"
+                                android:contentDescription="@string/poi_rest_area"
+                                android:src="@drawable/ic_rest"
+                                app:tint="@color/primary" />
+                        </FrameLayout>
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginStart="8dp"
+                            android:text="@string/poi_rest_area"
+                            android:textColor="@color/text_primary"
+                            android:textSize="12sp"
+                            android:textStyle="bold" />
+                    </LinearLayout>
+                </com.google.android.material.card.MaterialCardView>
+
+                <!-- Bengkel -->
+                <com.google.android.material.card.MaterialCardView
                     android:id="@+id/chipQuickBengkel"
-                    style="@style/Widget.Material3.Button.OutlinedButton"
                     android:layout_width="wrap_content"
-                    android:layout_height="44dp"
-                    android:insetTop="4dp"
-                    android:insetBottom="4dp"
-                    android:minWidth="48dp"
-                    android:paddingHorizontal="13dp"
-                    android:text="@string/poi_bengkel"
-                    android:textAllCaps="false"
-                    android:textColor="@color/text_primary"
-                    android:textSize="12sp"
-                    android:textStyle="bold"
-                    app:backgroundTint="@color/surface_card_translucent"
-                    app:cornerRadius="999dp"
-                    app:icon="@drawable/ic_wrench"
-                    app:iconPadding="5dp"
-                    app:iconSize="15dp"
-                    app:iconTint="@color/text_secondary"
+                    android:layout_height="40dp"
+                    android:clickable="true"
+                    android:focusable="true"
+                    app:cardBackgroundColor="@color/surface_card"
+                    app:cardCornerRadius="999dp"
+                    app:cardElevation="3dp"
                     app:strokeColor="@color/stroke_subtle"
-                    app:strokeWidth="1dp" />
+                    app:strokeWidth="1dp">
+
+                    <LinearLayout
+                        android:layout_width="wrap_content"
+                        android:layout_height="match_parent"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal"
+                        android:paddingStart="6dp"
+                        android:paddingEnd="14dp">
+
+                        <FrameLayout
+                            android:layout_width="28dp"
+                            android:layout_height="28dp"
+                            android:background="@drawable/bg_circle_sweeper">
+
+                            <ImageView
+                                android:layout_width="15dp"
+                                android:layout_height="15dp"
+                                android:layout_gravity="center"
+                                android:contentDescription="@string/poi_bengkel"
+                                android:src="@drawable/ic_wrench"
+                                app:tint="@color/status_sweeper" />
+                        </FrameLayout>
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginStart="8dp"
+                            android:text="@string/poi_bengkel"
+                            android:textColor="@color/text_primary"
+                            android:textSize="12sp"
+                            android:textStyle="bold" />
+                    </LinearLayout>
+                </com.google.android.material.card.MaterialCardView>
             </LinearLayout>
         </HorizontalScrollView>
 
-        <!-- Banner Instruksi Belokan Berikutnya (Turn-by-Turn ala Waze/Google Maps) -->
+        <!-- Banner Instruksi Belokan Berikutnya (Obsidian Kontras Tinggi ala Cockpit) -->
         <com.google.android.material.card.MaterialCardView
             android:id="@+id/cardNextTurn"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:visibility="gone"
-            app:cardBackgroundColor="@color/primary"
+            app:cardBackgroundColor="@color/cockpit_pill_bg"
             app:cardCornerRadius="20dp"
-            app:cardElevation="8dp">
+            app:cardElevation="8dp"
+            app:strokeColor="#26FFFFFF"
+            app:strokeWidth="1dp">
 
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:gravity="center_vertical"
                 android:orientation="horizontal"
-                android:paddingHorizontal="16dp"
-                android:paddingVertical="12dp">
+                android:padding="14dp">
 
-                <ImageView
-                    android:layout_width="26dp"
-                    android:layout_height="26dp"
-                    android:layout_marginEnd="12dp"
-                    android:contentDescription="@string/cd_next_turn"
-                    android:src="@drawable/ic_directions"
-                    app:tint="@color/on_primary_btn" />
+                <com.google.android.material.card.MaterialCardView
+                    android:layout_width="48dp"
+                    android:layout_height="48dp"
+                    android:layout_marginEnd="14dp"
+                    app:cardBackgroundColor="@color/primary"
+                    app:cardCornerRadius="14dp"
+                    app:cardElevation="0dp">
 
-                <TextView
-                    android:id="@+id/tvNextTurn"
+                    <ImageView
+                        android:layout_width="26dp"
+                        android:layout_height="26dp"
+                        android:layout_gravity="center"
+                        android:contentDescription="@string/cd_next_turn"
+                        android:src="@drawable/ic_directions"
+                        app:tint="@color/on_primary_btn" />
+                </com.google.android.material.card.MaterialCardView>
+
+                <LinearLayout
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
-                    android:ellipsize="end"
-                    android:maxLines="2"
-                    android:textColor="@color/on_primary_btn"
-                    android:textSize="15sp"
-                    android:textStyle="bold" />
+                    android:orientation="vertical">
+
+                    <TextView
+                        android:id="@+id/tvNextTurnDist"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:textColor="@color/cockpit_pill_text"
+                        android:textSize="22sp"
+                        android:textStyle="bold"
+                        android:visibility="gone" />
+
+                    <TextView
+                        android:id="@+id/tvNextTurn"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:ellipsize="end"
+                        android:maxLines="2"
+                        android:textColor="@color/cockpit_pill_text"
+                        android:textSize="14sp"
+                        android:textStyle="bold" />
+                </LinearLayout>
             </LinearLayout>
+        </com.google.android.material.card.MaterialCardView>
+
+        <!-- Pill Pratinjau Manuver Berikutnya (Screen 8: "Lalu lurus 1,8 km") -->
+        <com.google.android.material.card.MaterialCardView
+            android:id="@+id/cardNextTurnAfter"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:visibility="gone"
+            app:cardBackgroundColor="@color/surface_card"
+            app:cardCornerRadius="999dp"
+            app:cardElevation="4dp"
+            app:strokeColor="@color/stroke_subtle"
+            app:strokeWidth="1dp">
+
+            <TextView
+                android:id="@+id/tvNextTurnAfter"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:paddingHorizontal="14dp"
+                android:paddingVertical="6dp"
+                android:textColor="@color/text_secondary"
+                android:textSize="11sp"
+                android:textStyle="bold" />
         </com.google.android.material.card.MaterialCardView>
 
         <!-- Mode Konvoi: Smart Convoy Status Pill (Tap -> RiderRosterSheet Modern) -->
@@ -407,7 +1611,7 @@
         android:paddingHorizontal="12dp"
         android:paddingBottom="14dp">
 
-        <!-- Baris Melayang: Speedometer (Kiri) & Zoom + Tema + Lokasi (Kanan) -->
+        <!-- Baris Melayang: Solo Speed Badge / Cockpit 2-Col Telemetry (Kiri) & FAB Peta (Kanan) -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -415,70 +1619,155 @@
             android:gravity="bottom"
             android:orientation="horizontal">
 
+            <!-- Kotak Speedometer 70x70dp Khusus Solo Nav (Screen 8) -->
             <com.google.android.material.card.MaterialCardView
-                android:id="@+id/cardTelemetry"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:clickable="true"
-                android:focusable="true"
-                android:minHeight="48dp"
-                app:cardBackgroundColor="@color/cockpit_pill_bg"
-                app:cardCornerRadius="16dp"
-                app:cardElevation="3dp"
-                app:strokeColor="#33FFFFFF"
+                android:id="@+id/cardSoloSpeedBadge"
+                android:layout_width="70dp"
+                android:layout_height="70dp"
+                android:visibility="gone"
+                app:cardBackgroundColor="@color/surface_card"
+                app:cardCornerRadius="20dp"
+                app:cardElevation="6dp"
+                app:strokeColor="@color/stroke_subtle"
                 app:strokeWidth="1dp">
 
                 <LinearLayout
-                    android:layout_width="wrap_content"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:gravity="center"
+                    android:orientation="vertical">
+
+                    <TextView
+                        android:id="@+id/tvSoloSpeedNum"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="0"
+                        android:textColor="@color/text_primary"
+                        android:textSize="24sp"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="km/j"
+                        android:textColor="@color/text_secondary"
+                        android:textSize="10sp"
+                        android:textStyle="bold" />
+                </LinearLayout>
+            </com.google.android.material.card.MaterialCardView>
+
+            <!-- Cockpit Obsidian Telemetry Bar 2-Kolom (Screen 7) -->
+            <com.google.android.material.card.MaterialCardView
+                android:id="@+id/cardTelemetry"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginEnd="10dp"
+                android:layout_weight="1"
+                android:clickable="true"
+                android:focusable="true"
+                android:minHeight="56dp"
+                app:cardBackgroundColor="@color/cockpit_pill_bg"
+                app:cardCornerRadius="20dp"
+                app:cardElevation="6dp"
+                app:strokeColor="#26FFFFFF"
+                app:strokeWidth="1dp">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:orientation="vertical"
-                    android:paddingHorizontal="14dp"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal"
+                    android:paddingHorizontal="16dp"
                     android:paddingVertical="10dp">
 
                     <LinearLayout
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:gravity="center_vertical"
+                        android:gravity="bottom"
                         android:orientation="horizontal">
 
-                        <View
-                            android:layout_width="7dp"
-                            android:layout_height="7dp"
-                            android:layout_marginEnd="7dp"
-                            android:background="@drawable/bg_status_dot_ok" />
+                        <TextView
+                            android:id="@+id/tvSpeedBig"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="0"
+                            android:textColor="@color/cockpit_pill_text"
+                            android:textSize="28sp"
+                            android:textStyle="bold" />
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginStart="3dp"
+                            android:layout_marginBottom="4dp"
+                            android:text="km/j"
+                            android:textColor="#CBD5E1"
+                            android:textSize="11sp" />
+                    </LinearLayout>
+
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="12dp"
+                        android:layout_weight="1"
+                        android:gravity="end"
+                        android:orientation="vertical">
 
                         <TextView
                             android:id="@+id/tvSpeedPrimary"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:letterSpacing="0.01"
-                            android:text="0 km/j  •  0° U"
+                            android:ellipsize="end"
+                            android:maxLines="1"
+                            android:text="0° U"
                             android:textColor="@color/cockpit_pill_text"
-                            android:textSize="16sp"
+                            android:textSize="13sp"
                             android:textStyle="bold" />
-                    </LinearLayout>
 
-                    <TextView
-                        android:id="@+id/tvTelemetry"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="2dp"
-                        android:text="@string/telemetry_ready"
-                        android:textColor="#94A3B8"
-                        android:textSize="11sp" />
+                        <TextView
+                            android:id="@+id/tvTelemetry"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="1dp"
+                            android:ellipsize="end"
+                            android:maxLines="1"
+                            android:text="@string/telemetry_ready"
+                            android:textColor="#94A3B8"
+                            android:textSize="11sp" />
+                    </LinearLayout>
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
-
-            <View
-                android:layout_width="0dp"
-                android:layout_height="1dp"
-                android:layout_weight="1" />
 
             <LinearLayout
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:gravity="end"
                 android:orientation="vertical">
+
+                <!-- Replay Panduan Suara (Khusus Solo Nav — Screen 8) -->
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/fabSoloReplayVoice"
+                    style="@style/Widget.Material3.Button.OutlinedButton"
+                    android:layout_width="48dp"
+                    android:layout_height="48dp"
+                    android:layout_marginBottom="8dp"
+                    android:contentDescription="@string/cd_replay_voice"
+                    android:insetLeft="0dp"
+                    android:insetTop="0dp"
+                    android:insetRight="0dp"
+                    android:insetBottom="0dp"
+                    android:minWidth="48dp"
+                    android:padding="0dp"
+                    android:visibility="gone"
+                    app:backgroundTint="@color/surface_card"
+                    app:cornerRadius="999dp"
+                    app:icon="@drawable/ic_mic"
+                    app:iconGravity="textStart"
+                    app:iconPadding="0dp"
+                    app:iconSize="20dp"
+                    app:iconTint="@color/primary"
+                    app:strokeColor="@color/stroke_subtle"
+                    app:strokeWidth="1dp" />
 
                 <!-- Kontrol Zoom In (+) & Zoom Out (-) pada Peta -->
                 <com.google.android.material.card.MaterialCardView
@@ -530,7 +1819,7 @@
                     style="@style/Widget.Material3.Button.OutlinedButton"
                     android:layout_width="48dp"
                     android:layout_height="48dp"
-                    android:layout_marginBottom="6dp"
+                    android:layout_marginBottom="8dp"
                     android:contentDescription="@string/cd_map_theme"
                     android:insetLeft="0dp"
                     android:insetTop="0dp"
@@ -538,8 +1827,8 @@
                     android:insetBottom="0dp"
                     android:minWidth="48dp"
                     android:padding="0dp"
-                    app:backgroundTint="@color/surface_card_translucent"
-                    app:cornerRadius="14dp"
+                    app:backgroundTint="@color/surface_card"
+                    app:cornerRadius="999dp"
                     app:icon="@drawable/ic_auto_mode"
                     app:iconGravity="textStart"
                     app:iconPadding="0dp"
@@ -550,7 +1839,7 @@
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/fabRecenter"
-                    style="@style/Widget.Material3.Button.OutlinedButton"
+                    style="@style/Widget.Material3.Button.UnelevatedButton"
                     android:layout_width="48dp"
                     android:layout_height="48dp"
                     android:contentDescription="@string/cd_recenter"
@@ -560,26 +1849,24 @@
                     android:insetBottom="0dp"
                     android:minWidth="48dp"
                     android:padding="0dp"
-                    app:backgroundTint="@color/surface_card_translucent"
-                    app:cornerRadius="14dp"
+                    app:backgroundTint="@color/primary"
+                    app:cornerRadius="999dp"
                     app:icon="@drawable/ic_my_location"
                     app:iconGravity="textStart"
                     app:iconPadding="0dp"
                     app:iconSize="20dp"
-                    app:iconTint="@color/primary"
-                    app:strokeColor="@color/stroke_subtle"
-                    app:strokeWidth="1dp" />
+                    app:iconTint="@color/on_primary_btn" />
             </LinearLayout>
         </LinearLayout>
 
-        <!-- STATE 1: Dock Reguler (60-30-10: 2 Netral Rapi + 1 Hero Royal Indigo CTA) -->
+        <!-- STATE 1: Floating 4-Tab Bottom Navigation (Peta | Konvoi | Riwayat | Profil) -->
         <com.google.android.material.card.MaterialCardView
             android:id="@+id/layoutRegularDock"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            app:cardBackgroundColor="@color/surface_card_translucent"
-            app:cardCornerRadius="18dp"
-            app:cardElevation="2dp"
+            app:cardBackgroundColor="@color/surface_card"
+            app:cardCornerRadius="22dp"
+            app:cardElevation="8dp"
             app:strokeColor="@color/stroke_subtle"
             app:strokeWidth="1dp">
 
@@ -587,106 +1874,139 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:orientation="horizontal"
-                android:padding="10dp">
+                android:padding="6dp">
 
-                <com.google.android.material.button.MaterialButton
-                    android:id="@+id/btnHistory"
-                    style="@style/Widget.Material3.Button.OutlinedButton"
+                <!-- Tab 1: Peta -->
+                <LinearLayout
+                    android:id="@+id/navTabPeta"
                     android:layout_width="0dp"
-                    android:layout_height="50dp"
-                    android:layout_marginEnd="6dp"
-                    android:layout_weight="0.95"
-                    android:ellipsize="end"
-                    android:insetTop="0dp"
-                    android:insetBottom="0dp"
-                    android:maxLines="1"
-                    android:minWidth="0dp"
-                    android:paddingHorizontal="6dp"
-                    android:text="@string/btn_history"
-                    android:textAllCaps="false"
-                    android:textColor="@color/text_primary"
-                    android:textSize="13sp"
-                    app:autoSizeMaxTextSize="13sp"
-                    app:autoSizeMinTextSize="10sp"
-                    app:autoSizeTextType="uniform"
-                    app:backgroundTint="@color/surface_subtle"
-                    app:cornerRadius="12dp"
-                    app:icon="@drawable/ic_history"
-                    app:iconGravity="textStart"
-                    app:iconPadding="4dp"
-                    app:iconSize="16dp"
-                    app:iconTint="@color/text_secondary"
-                    app:strokeColor="@color/stroke_subtle"
-                    app:strokeWidth="1dp" />
-
-                <com.google.android.material.button.MaterialButton
-                    android:id="@+id/btnJoinShortcut"
-                    style="@style/Widget.Material3.Button.OutlinedButton"
-                    android:layout_width="0dp"
-                    android:layout_height="50dp"
-                    android:layout_marginEnd="6dp"
+                    android:layout_height="56dp"
                     android:layout_weight="1"
-                    android:ellipsize="end"
-                    android:insetTop="0dp"
-                    android:insetBottom="0dp"
-                    android:maxLines="1"
-                    android:minWidth="0dp"
-                    android:paddingHorizontal="6dp"
-                    android:text="@string/btn_join_convoy"
-                    android:textAllCaps="false"
-                    android:textColor="@color/text_primary"
-                    android:textSize="13sp"
-                    android:textStyle="bold"
-                    app:autoSizeMaxTextSize="13sp"
-                    app:autoSizeMinTextSize="10sp"
-                    app:autoSizeTextType="uniform"
-                    app:backgroundTint="@color/surface_subtle"
-                    app:cornerRadius="12dp"
-                    app:icon="@drawable/ic_group"
-                    app:iconGravity="textStart"
-                    app:iconPadding="4dp"
-                    app:iconSize="16dp"
-                    app:iconTint="@color/accent"
-                    app:strokeColor="@color/stroke_subtle"
-                    app:strokeWidth="1dp" />
+                    android:background="@drawable/bg_nav_tab_active"
+                    android:clickable="true"
+                    android:focusable="true"
+                    android:gravity="center"
+                    android:orientation="vertical">
 
-                <com.google.android.material.button.MaterialButton
-                    android:id="@+id/btnConvoyMode"
+                    <ImageView
+                        android:id="@+id/ivNavPeta"
+                        android:layout_width="22dp"
+                        android:layout_height="22dp"
+                        android:contentDescription="Peta"
+                        android:src="@drawable/ic_map"
+                        app:tint="@color/primary" />
+
+                    <TextView
+                        android:id="@+id/tvNavPeta"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="2dp"
+                        android:text="Peta"
+                        android:textColor="@color/primary"
+                        android:textSize="11sp"
+                        android:textStyle="bold" />
+                </LinearLayout>
+
+                <!-- Tab 2: Konvoi -->
+                <LinearLayout
+                    android:id="@+id/navTabKonvoi"
                     android:layout_width="0dp"
-                    android:layout_height="50dp"
-                    android:layout_weight="1.35"
-                    android:ellipsize="end"
-                    android:insetTop="0dp"
-                    android:insetBottom="0dp"
-                    android:maxLines="1"
-                    android:minWidth="0dp"
-                    android:paddingHorizontal="8dp"
-                    android:text="@string/btn_convoy_mode"
-                    android:textAllCaps="false"
-                    android:textColor="@color/on_primary_btn"
-                    android:textSize="13sp"
-                    android:textStyle="bold"
-                    app:autoSizeMaxTextSize="13sp"
-                    app:autoSizeMinTextSize="10sp"
-                    app:autoSizeTextType="uniform"
-                    app:backgroundTint="@color/primary"
-                    app:cornerRadius="12dp"
-                    app:icon="@drawable/ic_navigation"
-                    app:iconGravity="textStart"
-                    app:iconPadding="4dp"
-                    app:iconSize="16dp"
-                    app:iconTint="@color/on_primary_btn" />
+                    android:layout_height="56dp"
+                    android:layout_weight="1"
+                    android:clickable="true"
+                    android:focusable="true"
+                    android:gravity="center"
+                    android:orientation="vertical">
+
+                    <ImageView
+                        android:id="@+id/ivNavKonvoi"
+                        android:layout_width="22dp"
+                        android:layout_height="22dp"
+                        android:contentDescription="Konvoi"
+                        android:src="@drawable/ic_group"
+                        app:tint="@color/text_secondary" />
+
+                    <TextView
+                        android:id="@+id/tvNavKonvoi"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="2dp"
+                        android:text="Konvoi"
+                        android:textColor="@color/text_secondary"
+                        android:textSize="11sp"
+                        android:textStyle="bold" />
+                </LinearLayout>
+
+                <!-- Tab 3: Riwayat -->
+                <LinearLayout
+                    android:id="@+id/btnHistory"
+                    android:layout_width="0dp"
+                    android:layout_height="56dp"
+                    android:layout_weight="1"
+                    android:clickable="true"
+                    android:focusable="true"
+                    android:gravity="center"
+                    android:orientation="vertical">
+
+                    <ImageView
+                        android:id="@+id/ivNavHistory"
+                        android:layout_width="22dp"
+                        android:layout_height="22dp"
+                        android:contentDescription="@string/btn_history"
+                        android:src="@drawable/ic_history"
+                        app:tint="@color/text_secondary" />
+
+                    <TextView
+                        android:id="@+id/tvNavHistory"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="2dp"
+                        android:text="@string/btn_history"
+                        android:textColor="@color/text_secondary"
+                        android:textSize="11sp"
+                        android:textStyle="bold" />
+                </LinearLayout>
+
+                <!-- Tab 4: Profil -->
+                <LinearLayout
+                    android:id="@+id/btnAccount"
+                    android:layout_width="0dp"
+                    android:layout_height="56dp"
+                    android:layout_weight="1"
+                    android:clickable="true"
+                    android:focusable="true"
+                    android:gravity="center"
+                    android:orientation="vertical">
+
+                    <ImageView
+                        android:id="@+id/ivNavProfile"
+                        android:layout_width="22dp"
+                        android:layout_height="22dp"
+                        android:contentDescription="@string/cd_account_btn"
+                        android:src="@drawable/ic_person"
+                        app:tint="@color/text_secondary" />
+
+                    <TextView
+                        android:id="@+id/tvNavProfile"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="2dp"
+                        android:text="Profil"
+                        android:textColor="@color/text_secondary"
+                        android:textSize="11sp"
+                        android:textStyle="bold" />
+                </LinearLayout>
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
 
-        <!-- STATE 2: Place Preview Card (Ala Google Maps — Pin dulu, konfirmasi rute belakangan) -->
+        <!-- STATE 2: Place Preview Card (Compact Hug Sheet + Drag Handle) -->
         <com.google.android.material.card.MaterialCardView
             android:id="@+id/cardPlacePreview"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:visibility="gone"
             app:cardBackgroundColor="@color/surface_card"
-            app:cardCornerRadius="24dp"
+            app:cardCornerRadius="28dp"
             app:cardElevation="10dp"
             app:strokeColor="@color/stroke_subtle"
             app:strokeWidth="1dp">
@@ -695,7 +2015,16 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:orientation="vertical"
-                android:padding="16dp">
+                android:paddingHorizontal="16dp"
+                android:paddingTop="10dp"
+                android:paddingBottom="16dp">
+
+                <View
+                    android:layout_width="40dp"
+                    android:layout_height="4dp"
+                    android:layout_gravity="center_horizontal"
+                    android:layout_marginBottom="10dp"
+                    android:background="@drawable/bg_drag_handle" />
 
                 <LinearLayout
                     android:layout_width="match_parent"
@@ -720,18 +2049,39 @@
                             android:textSize="17sp"
                             android:textStyle="bold" />
 
-                        <TextView
-                            android:id="@+id/tvPlacePreviewMeta"
+                        <LinearLayout
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:layout_marginTop="4dp"
-                            android:background="@drawable/bg_pill_badge"
-                            android:paddingHorizontal="10dp"
-                            android:paddingVertical="3dp"
-                            android:text="SPBU • 450 m dari lokasimu"
-                            android:textColor="@color/on_primary_container"
-                            android:textSize="11sp"
-                            android:textStyle="bold" />
+                            android:orientation="horizontal">
+
+                            <TextView
+                                android:id="@+id/tvPlacePreviewMeta"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:background="@drawable/bg_pill_badge"
+                                android:backgroundTint="@color/status_ok_container"
+                                android:paddingHorizontal="10dp"
+                                android:paddingVertical="3dp"
+                                android:text="Terdekat • 450 m"
+                                android:textColor="@color/status_ok"
+                                android:textSize="11sp"
+                                android:textStyle="bold" />
+
+                            <TextView
+                                android:id="@+id/tvPlacePreviewCatBadge"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:layout_marginStart="6dp"
+                                android:background="@drawable/bg_pill_badge"
+                                android:backgroundTint="@color/accent_container"
+                                android:paddingHorizontal="9dp"
+                                android:paddingVertical="3dp"
+                                android:text="SPBU"
+                                android:textColor="@color/on_accent_container"
+                                android:textSize="11sp"
+                                android:textStyle="bold" />
+                        </LinearLayout>
                     </LinearLayout>
 
                     <com.google.android.material.button.MaterialButton
@@ -872,7 +2222,7 @@
 
                     <com.google.android.material.button.MaterialButton
                         android:id="@+id/btnPlaceStartConvoy"
-                        style="@style/Widget.Material3.Button.OutlinedButton"
+                        style="@style/Widget.Material3.Button.TonalButton"
                         android:layout_width="0dp"
                         android:layout_height="52dp"
                         android:layout_weight="1"
@@ -882,33 +2232,31 @@
                         android:paddingHorizontal="10dp"
                         android:text="Konvoi ke Sini"
                         android:textAllCaps="false"
-                        android:textColor="@color/text_primary"
+                        android:textColor="@color/on_primary_container"
                         android:textSize="14sp"
                         android:textStyle="bold"
                         app:autoSizeMaxTextSize="14sp"
                         app:autoSizeMinTextSize="11sp"
                         app:autoSizeTextType="uniform"
-                        app:backgroundTint="@color/surface_subtle"
-                        app:cornerRadius="12dp"
+                        app:backgroundTint="@color/primary_container"
+                        app:cornerRadius="14dp"
                         app:icon="@drawable/ic_group"
                         app:iconGravity="textStart"
                         app:iconPadding="5dp"
                         app:iconSize="16dp"
-                        app:iconTint="@color/accent"
-                        app:strokeColor="@color/stroke_subtle"
-                        app:strokeWidth="1dp" />
+                        app:iconTint="@color/primary" />
                 </LinearLayout>
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
 
-        <!-- STATE 3: Route Preview Card (Konfirmasi Rute sebelum Mulai Navigasi / Konvoi) -->
+        <!-- STATE 3: Route Preview Card (Screen 4 — 2 Kartu ETA Motor vs Mobil + 2 CTA Stacked) -->
         <com.google.android.material.card.MaterialCardView
             android:id="@+id/cardRoutePreview"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:visibility="gone"
             app:cardBackgroundColor="@color/surface_card"
-            app:cardCornerRadius="24dp"
+            app:cardCornerRadius="28dp"
             app:cardElevation="10dp"
             app:strokeColor="@color/stroke_subtle"
             app:strokeWidth="1dp">
@@ -917,7 +2265,16 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:orientation="vertical"
-                android:padding="16dp">
+                android:paddingHorizontal="16dp"
+                android:paddingTop="10dp"
+                android:paddingBottom="16dp">
+
+                <View
+                    android:layout_width="40dp"
+                    android:layout_height="4dp"
+                    android:layout_gravity="center_horizontal"
+                    android:layout_marginBottom="10dp"
+                    android:background="@drawable/bg_drag_handle" />
 
                 <LinearLayout
                     android:layout_width="match_parent"
@@ -932,103 +2289,151 @@
                         android:orientation="vertical">
 
                         <TextView
-                            android:id="@+id/tvRoutePreviewEta"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:text="15 mnt (5.2 km)"
-                            android:textColor="@color/primary"
-                            android:textSize="20sp"
-                            android:textStyle="bold" />
-
-                        <TextView
                             android:id="@+id/tvRoutePreviewDest"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
                             android:ellipsize="end"
                             android:maxLines="1"
                             android:text="Tujuan"
+                            android:textColor="@color/text_primary"
+                            android:textSize="18sp"
+                            android:textStyle="bold" />
+
+                        <TextView
+                            android:id="@+id/tvRoutePreviewEta"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="2dp"
+                            android:text="15 mnt (5.2 km)"
                             android:textColor="@color/text_secondary"
-                            android:textSize="13sp" />
+                            android:textSize="12sp" />
 
                         <TextView
                             android:id="@+id/tvRoutePreviewVehicleSplit"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:layout_marginTop="2dp"
-                            android:text="Motor ±12 mnt • Mobil ±15 mnt"
-                            android:textColor="@color/text_secondary"
-                            android:textSize="12sp" />
+                            android:visibility="gone" />
                     </LinearLayout>
 
                     <com.google.android.material.button.MaterialButton
                         android:id="@+id/btnCloseRoutePreview"
                         style="@style/Widget.Material3.Button.IconButton"
-                        android:layout_width="48dp"
-                        android:layout_height="48dp"
+                        android:layout_width="44dp"
+                        android:layout_height="44dp"
                         android:contentDescription="@string/action_close"
                         app:icon="@drawable/ic_close"
                         app:iconTint="@color/text_secondary" />
                 </LinearLayout>
 
+                <!-- 2 Kartu ETA: Motor vs Mobil -->
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="12dp"
                     android:orientation="horizontal">
 
-                    <com.google.android.material.button.MaterialButton
-                        android:id="@+id/btnStartSoloNav"
+                    <LinearLayout
+                        android:id="@+id/cardRouteMotor"
                         android:layout_width="0dp"
-                        android:layout_height="52dp"
-                        android:layout_marginEnd="8dp"
-                        android:layout_weight="1.2"
-                        android:ellipsize="end"
-                        android:maxLines="1"
-                        android:minWidth="0dp"
-                        android:paddingHorizontal="10dp"
-                        android:text="Mulai Navigasi"
-                        android:textAllCaps="false"
-                        android:textColor="@color/white"
-                        android:textSize="14sp"
-                        android:textStyle="bold"
-                        app:autoSizeMaxTextSize="14sp"
-                        app:autoSizeMinTextSize="11sp"
-                        app:autoSizeTextType="uniform"
-                        app:backgroundTint="@color/status_ok"
-                        app:cornerRadius="12dp"
-                        app:icon="@drawable/ic_navigation"
-                        app:iconGravity="textStart"
-                        app:iconPadding="6dp"
-                        app:iconTint="@color/white" />
-
-                    <com.google.android.material.button.MaterialButton
-                        android:id="@+id/btnRouteMakeConvoy"
-                        style="@style/Widget.Material3.Button.OutlinedButton"
-                        android:layout_width="0dp"
-                        android:layout_height="52dp"
+                        android:layout_height="wrap_content"
+                        android:layout_marginEnd="6dp"
                         android:layout_weight="1"
-                        android:ellipsize="end"
-                        android:maxLines="1"
-                        android:minWidth="0dp"
-                        android:paddingHorizontal="10dp"
-                        android:text="Buat Konvoi"
-                        android:textAllCaps="false"
-                        android:textColor="@color/text_primary"
-                        android:textSize="14sp"
-                        android:textStyle="bold"
-                        app:autoSizeMaxTextSize="14sp"
-                        app:autoSizeMinTextSize="11sp"
-                        app:autoSizeTextType="uniform"
-                        app:backgroundTint="@color/surface_subtle"
-                        app:cornerRadius="12dp"
-                        app:icon="@drawable/ic_group"
-                        app:iconGravity="textStart"
-                        app:iconPadding="5dp"
-                        app:iconSize="16dp"
-                        app:iconTint="@color/accent"
-                        app:strokeColor="@color/stroke_subtle"
-                        app:strokeWidth="1dp" />
+                        android:background="@drawable/bg_route_eta_selected"
+                        android:clickable="true"
+                        android:focusable="true"
+                        android:orientation="vertical"
+                        android:padding="12dp">
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="Motor"
+                            android:textColor="@color/on_primary_container"
+                            android:textSize="11sp"
+                            android:textStyle="bold" />
+
+                        <TextView
+                            android:id="@+id/tvRouteMotorEta"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="2dp"
+                            android:text="12 mnt"
+                            android:textColor="@color/primary"
+                            android:textSize="20sp"
+                            android:textStyle="bold" />
+                    </LinearLayout>
+
+                    <LinearLayout
+                        android:id="@+id/cardRouteMobil"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="6dp"
+                        android:layout_weight="1"
+                        android:background="@drawable/bg_route_eta_unselected"
+                        android:clickable="true"
+                        android:focusable="true"
+                        android:orientation="vertical"
+                        android:padding="12dp">
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="Mobil"
+                            android:textColor="@color/text_secondary"
+                            android:textSize="11sp"
+                            android:textStyle="bold" />
+
+                        <TextView
+                            android:id="@+id/tvRouteMobilEta"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="2dp"
+                            android:text="15 mnt"
+                            android:textColor="@color/text_primary"
+                            android:textSize="20sp"
+                            android:textStyle="bold" />
+                    </LinearLayout>
                 </LinearLayout>
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnStartSoloNav"
+                    android:layout_width="match_parent"
+                    android:layout_height="50dp"
+                    android:layout_marginTop="12dp"
+                    android:insetTop="0dp"
+                    android:insetBottom="0dp"
+                    android:text="Mulai Navigasi"
+                    android:textAllCaps="false"
+                    android:textColor="@color/on_primary_btn"
+                    android:textSize="14sp"
+                    android:textStyle="bold"
+                    app:backgroundTint="@color/primary"
+                    app:cornerRadius="14dp"
+                    app:icon="@drawable/ic_navigation"
+                    app:iconGravity="textStart"
+                    app:iconPadding="6dp"
+                    app:iconTint="@color/on_primary_btn" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnRouteMakeConvoy"
+                    style="@style/Widget.Material3.Button.TonalButton"
+                    android:layout_width="match_parent"
+                    android:layout_height="48dp"
+                    android:layout_marginTop="8dp"
+                    android:insetTop="0dp"
+                    android:insetBottom="0dp"
+                    android:text="Jadikan Konvoi"
+                    android:textAllCaps="false"
+                    android:textColor="@color/on_primary_container"
+                    android:textSize="14sp"
+                    android:textStyle="bold"
+                    app:backgroundTint="@color/primary_container"
+                    app:cornerRadius="14dp"
+                    app:icon="@drawable/ic_group"
+                    app:iconGravity="textStart"
+                    app:iconPadding="6dp"
+                    app:iconSize="16dp"
+                    app:iconTint="@color/primary" />
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
 
@@ -1062,8 +2467,8 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:text="14 mnt • 4.8 km"
-                        android:textColor="@color/primary"
-                        android:textSize="17sp"
+                        android:textColor="@color/status_ok"
+                        android:textSize="18sp"
                         android:textStyle="bold" />
 
                     <TextView
@@ -1079,15 +2484,14 @@
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/btnStopSoloNav"
-                    style="@style/Widget.Material3.Button.OutlinedButton"
                     android:layout_width="wrap_content"
                     android:layout_height="48dp"
                     android:text="Selesai"
                     android:textAllCaps="false"
-                    android:textColor="@color/status_sos"
+                    android:textColor="@color/white"
                     android:textStyle="bold"
-                    app:cornerRadius="14dp"
-                    app:strokeColor="@color/status_sos" />
+                    app:backgroundTint="@color/status_sos"
+                    app:cornerRadius="14dp" />
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
 
@@ -1096,9 +2500,11 @@
             android:id="@+id/layoutConvoyHud"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
+            android:clipChildren="false"
+            android:clipToPadding="false"
             android:visibility="gone"
             app:cardBackgroundColor="@color/surface_card_translucent"
-            app:cardCornerRadius="24dp"
+            app:cardCornerRadius="26dp"
             app:cardElevation="10dp"
             app:strokeColor="@color/stroke_subtle"
             app:strokeWidth="1dp">
@@ -1106,15 +2512,24 @@
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
+                android:clipChildren="false"
+                android:clipToPadding="false"
                 android:orientation="vertical"
                 android:padding="14dp">
 
-                <!-- TAHAP A: LOBI KONVOI (Menunggu sebelum jalan) -->
+                <!-- TAHAP A: LOBI KONVOI (Screen 6 — Big Centered KODE ROOM Card) -->
                 <LinearLayout
                     android:id="@+id/layoutConvoyLobby"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:orientation="vertical">
+
+                    <View
+                        android:layout_width="40dp"
+                        android:layout_height="4dp"
+                        android:layout_gravity="center_horizontal"
+                        android:layout_marginBottom="10dp"
+                        android:background="@drawable/bg_drag_handle" />
 
                     <LinearLayout
                         android:layout_width="match_parent"
@@ -1122,111 +2537,213 @@
                         android:gravity="center_vertical"
                         android:orientation="horizontal">
 
-                        <LinearLayout
+                        <TextView
                             android:layout_width="0dp"
                             android:layout_height="wrap_content"
                             android:layout_weight="1"
-                            android:orientation="vertical">
+                            android:text="Lobi Persiapan"
+                            android:textColor="@color/text_primary"
+                            android:textSize="18sp"
+                            android:textStyle="bold" />
+
+                        <TextView
+                            android:id="@+id/tvLobbyHostBadge"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginEnd="6dp"
+                            android:background="@drawable/bg_pill_badge"
+                            android:backgroundTint="@color/accent_container"
+                            android:paddingHorizontal="9dp"
+                            android:paddingVertical="4dp"
+                            android:text="Kamu Host"
+                            android:textColor="@color/on_accent_container"
+                            android:textSize="11sp"
+                            android:textStyle="bold"
+                            android:visibility="gone" />
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/btnLobbyBriefing"
+                            style="@style/Widget.Material3.Button.TonalButton"
+                            android:layout_width="wrap_content"
+                            android:layout_height="36dp"
+                            android:insetTop="0dp"
+                            android:insetBottom="0dp"
+                            android:minWidth="0dp"
+                            android:paddingHorizontal="12dp"
+                            android:text="Briefing AI"
+                            android:textAllCaps="false"
+                            android:textColor="@color/on_accent_container"
+                            android:textSize="11sp"
+                            android:textStyle="bold"
+                            app:backgroundTint="@color/accent_container"
+                            app:cornerRadius="999dp" />
+                    </LinearLayout>
+
+                    <TextView
+                        android:id="@+id/tvLobbyMeta"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="2dp"
+                        android:ellipsize="end"
+                        android:maxLines="1"
+                        android:text="1 rider • Tujuan"
+                        android:textColor="@color/text_secondary"
+                        android:textSize="12sp" />
+
+                    <!-- Kotak Besar KODE ROOM (Primary Container) -->
+                    <com.google.android.material.card.MaterialCardView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="12dp"
+                        app:cardBackgroundColor="@color/primary_container"
+                        app:cardCornerRadius="18dp"
+                        app:cardElevation="0dp">
+
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:gravity="center"
+                            android:orientation="vertical"
+                            android:paddingVertical="14dp">
+
+                            <TextView
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:letterSpacing="0.12"
+                                android:text="KODE ROOM"
+                                android:textColor="@color/on_primary_container"
+                                android:textSize="10sp"
+                                android:textStyle="bold" />
 
                             <TextView
                                 android:id="@+id/tvLobbyRoomCode"
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
-                                android:letterSpacing="0.12"
+                                android:layout_marginTop="2dp"
+                                android:letterSpacing="0.14"
                                 android:text="KNC482"
                                 android:textColor="@color/primary"
-                                android:textSize="22sp"
+                                android:textSize="30sp"
                                 android:textStyle="bold" />
-
-                            <TextView
-                                android:id="@+id/tvLobbyMeta"
-                                android:layout_width="match_parent"
-                                android:layout_height="wrap_content"
-                                android:ellipsize="end"
-                                android:maxLines="1"
-                                android:text="1 rider • Tujuan"
-                                android:textColor="@color/text_secondary"
-                                android:textSize="13sp" />
                         </LinearLayout>
+                    </com.google.android.material.card.MaterialCardView>
 
-                        <com.google.android.material.button.MaterialButton
-                            android:id="@+id/btnLobbyBriefing"
-                            style="@style/Widget.Material3.Button.OutlinedButton"
-                            android:layout_width="wrap_content"
-                            android:layout_height="44dp"
-                            android:layout_marginEnd="6dp"
-                            android:insetTop="0dp"
-                            android:insetBottom="0dp"
-                            android:minWidth="0dp"
-                            android:paddingHorizontal="10dp"
-                            android:text="Briefing AI"
-                            android:textAllCaps="false"
-                            android:textColor="@color/primary"
-                            android:textSize="11sp"
-                            android:textStyle="bold"
-                            app:backgroundTint="@color/primary_container"
-                            app:cornerRadius="12dp"
-                            app:strokeColor="@color/primary"
-                            app:strokeWidth="1dp" />
+                    <!-- Salin & Bagikan Berdampingan -->
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="10dp"
+                        android:orientation="horizontal">
 
                         <com.google.android.material.button.MaterialButton
                             android:id="@+id/btnCopyRoomCode"
-                            style="@style/Widget.Material3.Button.IconButton.Filled.Tonal"
-                            android:layout_width="48dp"
-                            android:layout_height="48dp"
+                            style="@style/Widget.Material3.Button.OutlinedButton"
+                            android:layout_width="0dp"
+                            android:layout_height="44dp"
                             android:layout_marginEnd="6dp"
-                            android:contentDescription="Salin kode room"
-                            app:backgroundTint="@color/surface_subtle"
+                            android:layout_weight="1"
+                            android:insetTop="0dp"
+                            android:insetBottom="0dp"
+                            android:text="Salin"
+                            android:textAllCaps="false"
+                            android:textColor="@color/text_primary"
+                            android:textSize="13sp"
+                            android:textStyle="bold"
+                            app:cornerRadius="14dp"
                             app:icon="@drawable/ic_copy"
-                            app:iconTint="@color/text_primary" />
+                            app:iconGravity="textStart"
+                            app:iconPadding="6dp"
+                            app:iconSize="16dp"
+                            app:iconTint="@color/text_primary"
+                            app:strokeColor="@color/stroke_subtle" />
 
                         <com.google.android.material.button.MaterialButton
                             android:id="@+id/btnShareRoom"
-                            style="@style/Widget.Material3.Button.IconButton.Filled.Tonal"
-                            android:layout_width="48dp"
-                            android:layout_height="48dp"
-                            android:contentDescription="Bagikan undangan room"
-                            app:backgroundTint="@color/primary_container"
+                            style="@style/Widget.Material3.Button.OutlinedButton"
+                            android:layout_width="0dp"
+                            android:layout_height="44dp"
+                            android:layout_marginStart="6dp"
+                            android:layout_weight="1"
+                            android:insetTop="0dp"
+                            android:insetBottom="0dp"
+                            android:text="Bagikan"
+                            android:textAllCaps="false"
+                            android:textColor="@color/text_primary"
+                            android:textSize="13sp"
+                            android:textStyle="bold"
+                            app:cornerRadius="14dp"
                             app:icon="@drawable/ic_share"
-                            app:iconTint="@color/on_primary_container" />
+                            app:iconGravity="textStart"
+                            app:iconPadding="6dp"
+                            app:iconSize="16dp"
+                            app:iconTint="@color/primary"
+                            app:strokeColor="@color/stroke_subtle" />
+                    </LinearLayout>
+
+                    <!-- Daftar Mini Anggota Siap / Offline di Lobi (Screen 6) -->
+                    <LinearLayout
+                        android:id="@+id/layoutLobbyMembersSection"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="10dp"
+                        android:orientation="vertical"
+                        android:visibility="gone">
+
+                        <TextView
+                            android:id="@+id/tvLobbyMembersHeader"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="Anggota (1)"
+                            android:textColor="@color/text_secondary"
+                            android:textSize="12sp"
+                            android:textStyle="bold" />
+
+                        <LinearLayout
+                            android:id="@+id/layoutLobbyMembers"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="6dp"
+                            android:orientation="vertical" />
                     </LinearLayout>
 
                     <LinearLayout
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="12dp"
+                        android:layout_marginTop="10dp"
                         android:orientation="horizontal">
 
                         <com.google.android.material.button.MaterialButton
                             android:id="@+id/btnHostStartConvoy"
                             android:layout_width="0dp"
-                            android:layout_height="54dp"
+                            android:layout_height="52dp"
                             android:layout_marginEnd="8dp"
-                            android:layout_weight="1.7"
+                            android:layout_weight="1.8"
                             android:ellipsize="end"
+                            android:insetTop="0dp"
+                            android:insetBottom="0dp"
                             android:maxLines="1"
                             android:minWidth="0dp"
                             android:paddingHorizontal="10dp"
                             android:text="Mulai Perjalanan"
                             android:textAllCaps="false"
-                            android:textColor="@color/white"
-                            android:textSize="15sp"
+                            android:textColor="@color/on_primary_btn"
+                            android:textSize="14sp"
                             android:textStyle="bold"
-                            app:autoSizeMaxTextSize="15sp"
+                            app:autoSizeMaxTextSize="14sp"
                             app:autoSizeMinTextSize="11sp"
                             app:autoSizeTextType="uniform"
-                            app:backgroundTint="@color/status_ok"
-                            app:cornerRadius="16dp"
+                            app:backgroundTint="@color/primary"
+                            app:cornerRadius="14dp"
                             app:icon="@drawable/ic_navigation"
                             app:iconGravity="textStart"
-                            app:iconTint="@color/white" />
+                            app:iconTint="@color/on_primary_btn" />
 
                         <TextView
                             android:id="@+id/tvWaitingHostInfo"
                             android:layout_width="0dp"
-                            android:layout_height="54dp"
+                            android:layout_height="52dp"
                             android:layout_marginEnd="8dp"
-                            android:layout_weight="1.7"
+                            android:layout_weight="1.8"
                             android:gravity="center_vertical"
                             android:text="Menunggu Host memulai konvoi…"
                             android:textColor="@color/text_secondary"
@@ -1238,12 +2755,14 @@
                             android:id="@+id/btnLeaveLobby"
                             style="@style/Widget.Material3.Button.OutlinedButton"
                             android:layout_width="0dp"
-                            android:layout_height="54dp"
-                            android:layout_weight="0.9"
+                            android:layout_height="52dp"
+                            android:layout_weight="0.85"
+                            android:insetTop="0dp"
+                            android:insetBottom="0dp"
                             android:text="@string/btn_leave"
                             android:textAllCaps="false"
                             android:textColor="@color/status_sos"
-                            app:cornerRadius="16dp"
+                            app:cornerRadius="14dp"
                             app:strokeColor="@color/status_sos" />
                     </LinearLayout>
                 </LinearLayout>
@@ -1255,6 +2774,73 @@
                     android:layout_height="wrap_content"
                     android:orientation="vertical"
                     android:visibility="gone">
+
+                    <!-- Aksi 1-Ketuk Anggota Tertinggal (Host/Sweeper & Rider Tertinggal) -->
+                    <com.google.android.material.card.MaterialCardView
+                        android:id="@+id/cardLaggingAction"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginBottom="8dp"
+                        android:visibility="gone"
+                        app:cardBackgroundColor="@color/status_warning_container"
+                        app:cardCornerRadius="14dp"
+                        app:cardElevation="0dp"
+                        app:strokeColor="@color/status_warning"
+                        app:strokeWidth="1dp">
+
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:orientation="vertical"
+                            android:padding="10dp">
+
+                            <TextView
+                                android:id="@+id/tvLaggingActionTitle"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:text="@string/lagging_banner_default"
+                                android:textColor="@color/text_primary"
+                                android:textSize="12sp"
+                                android:textStyle="bold" />
+
+                            <LinearLayout
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="6dp"
+                                android:orientation="horizontal">
+
+                                <com.google.android.material.button.MaterialButton
+                                    android:id="@+id/btnLaggingWaitSpbu"
+                                    style="@style/Widget.Material3.Button.TonalButton"
+                                    android:layout_width="0dp"
+                                    android:layout_height="40dp"
+                                    android:layout_marginEnd="6dp"
+                                    android:layout_weight="1"
+                                    android:insetTop="0dp"
+                                    android:insetBottom="0dp"
+                                    android:text="@string/btn_wait_spbu_ahead"
+                                    android:textAllCaps="false"
+                                    android:textSize="11sp"
+                                    android:textStyle="bold"
+                                    app:cornerRadius="10dp" />
+
+                                <com.google.android.material.button.MaterialButton
+                                    android:id="@+id/btnLaggingCatchUp"
+                                    android:layout_width="0dp"
+                                    android:layout_height="40dp"
+                                    android:layout_weight="1"
+                                    android:insetTop="0dp"
+                                    android:insetBottom="0dp"
+                                    android:text="@string/btn_catch_up_route"
+                                    android:textAllCaps="false"
+                                    android:textColor="@color/on_primary_btn"
+                                    android:textSize="11sp"
+                                    android:textStyle="bold"
+                                    app:backgroundTint="@color/primary"
+                                    app:cornerRadius="10dp" />
+                            </LinearLayout>
+                        </LinearLayout>
+                    </com.google.android.material.card.MaterialCardView>
 
                     <!-- Baris Pesan Suara Terbaru (Otomatis sembunyi jika kosong / Mode Fokus) -->
                     <com.google.android.material.card.MaterialCardView
@@ -1282,213 +2868,342 @@
                             android:textSize="12sp" />
                     </com.google.android.material.card.MaterialCardView>
 
-                    <!-- Baris 1 (60-30-10: Permukaan Netral Seragam + Ikon Semantik Berwarna) -->
+                    <!-- Dock Cockpit Baru (Screen 7 — 5 Kolom Sejajar + Elevated Center PTT) -->
                     <LinearLayout
                         android:id="@+id/layoutConvoyTools"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_marginBottom="8dp"
-                        android:orientation="horizontal">
+                        android:clipChildren="false"
+                        android:clipToPadding="false"
+                        android:gravity="bottom"
+                        android:orientation="horizontal"
+                        android:paddingTop="8dp">
 
-                        <com.google.android.material.button.MaterialButton
-                            android:id="@+id/btnRequestTransit"
-                            style="@style/Widget.Material3.Button.OutlinedButton"
+                        <!-- 1. Singgah -->
+                        <LinearLayout
                             android:layout_width="0dp"
-                            android:layout_height="46dp"
-                            android:layout_marginEnd="6dp"
+                            android:layout_height="wrap_content"
                             android:layout_weight="1"
-                            android:ellipsize="end"
-                            android:insetTop="0dp"
-                            android:insetBottom="0dp"
-                            android:maxLines="1"
-                            android:minWidth="0dp"
-                            android:paddingHorizontal="6dp"
-                            android:text="@string/btn_request_rest"
-                            android:textAllCaps="false"
-                            android:textColor="@color/text_primary"
-                            android:textSize="12sp"
-                            android:textStyle="bold"
-                            app:autoSizeMaxTextSize="12sp"
-                            app:autoSizeMinTextSize="10sp"
-                            app:autoSizeTextType="uniform"
-                            app:backgroundTint="@color/surface_subtle"
-                            app:cornerRadius="12dp"
-                            app:icon="@drawable/ic_rest"
-                            app:iconGravity="textStart"
-                            app:iconPadding="4dp"
-                            app:iconSize="15dp"
-                            app:iconTint="@color/accent"
-                            app:strokeColor="@color/stroke_subtle"
-                            app:strokeWidth="1dp" />
+                            android:gravity="center_horizontal"
+                            android:orientation="vertical">
 
-                        <com.google.android.material.button.MaterialButton
-                            android:id="@+id/btnReportHazard"
-                            style="@style/Widget.Material3.Button.OutlinedButton"
+                            <com.google.android.material.button.MaterialButton
+                                android:id="@+id/btnRequestTransit"
+                                style="@style/Widget.Material3.Button.TonalButton"
+                                android:layout_width="48dp"
+                                android:layout_height="48dp"
+                                android:contentDescription="@string/btn_request_rest"
+                                android:insetLeft="0dp"
+                                android:insetTop="0dp"
+                                android:insetRight="0dp"
+                                android:insetBottom="0dp"
+                                android:minWidth="48dp"
+                                android:padding="0dp"
+                                app:backgroundTint="@color/primary_container"
+                                app:cornerRadius="16dp"
+                                app:icon="@drawable/ic_rest"
+                                app:iconGravity="textStart"
+                                app:iconPadding="0dp"
+                                app:iconSize="22dp"
+                                app:iconTint="@color/primary" />
+
+                            <TextView
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="5dp"
+                                android:text="Singgah"
+                                android:textColor="@color/text_secondary"
+                                android:textSize="10sp"
+                                android:textStyle="bold" />
+                        </LinearLayout>
+
+                        <!-- 2. Hambatan -->
+                        <LinearLayout
                             android:layout_width="0dp"
-                            android:layout_height="46dp"
-                            android:layout_marginEnd="6dp"
+                            android:layout_height="wrap_content"
                             android:layout_weight="1"
-                            android:ellipsize="end"
-                            android:insetTop="0dp"
-                            android:insetBottom="0dp"
-                            android:maxLines="1"
-                            android:minWidth="0dp"
-                            android:paddingHorizontal="6dp"
-                            android:text="Hambatan"
-                            android:textAllCaps="false"
-                            android:textColor="@color/text_primary"
-                            android:textSize="12sp"
-                            android:textStyle="bold"
-                            app:autoSizeMaxTextSize="12sp"
-                            app:autoSizeMinTextSize="10sp"
-                            app:autoSizeTextType="uniform"
-                            app:backgroundTint="@color/surface_subtle"
-                            app:cornerRadius="12dp"
-                            app:icon="@drawable/ic_warning"
-                            app:iconGravity="textStart"
-                            app:iconPadding="4dp"
-                            app:iconSize="15dp"
-                            app:iconTint="@color/status_warning"
-                            app:strokeColor="@color/stroke_subtle"
-                            app:strokeWidth="1dp" />
+                            android:gravity="center_horizontal"
+                            android:orientation="vertical">
 
-                        <com.google.android.material.button.MaterialButton
-                            android:id="@+id/btnQuickMessage"
-                            style="@style/Widget.Material3.Button.OutlinedButton"
+                            <com.google.android.material.button.MaterialButton
+                                android:id="@+id/btnReportHazard"
+                                style="@style/Widget.Material3.Button.TonalButton"
+                                android:layout_width="48dp"
+                                android:layout_height="48dp"
+                                android:contentDescription="Hambatan"
+                                android:insetLeft="0dp"
+                                android:insetTop="0dp"
+                                android:insetRight="0dp"
+                                android:insetBottom="0dp"
+                                android:minWidth="48dp"
+                                android:padding="0dp"
+                                app:backgroundTint="@color/status_warning_container"
+                                app:cornerRadius="16dp"
+                                app:icon="@drawable/ic_warning"
+                                app:iconGravity="textStart"
+                                app:iconPadding="0dp"
+                                app:iconSize="22dp"
+                                app:iconTint="@color/status_warning" />
+
+                            <TextView
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="5dp"
+                                android:text="Hambatan"
+                                android:textColor="@color/text_secondary"
+                                android:textSize="10sp"
+                                android:textStyle="bold" />
+                        </LinearLayout>
+
+                        <!-- 3. Center PTT FAB (Screen 7 Revisi Dock: 66dp menonjol dengan ring putih) -->
+                        <LinearLayout
                             android:layout_width="0dp"
-                            android:layout_height="46dp"
-                            android:layout_marginEnd="6dp"
-                            android:layout_weight="1"
-                            android:ellipsize="end"
-                            android:insetTop="0dp"
-                            android:insetBottom="0dp"
-                            android:maxLines="1"
-                            android:minWidth="0dp"
-                            android:paddingHorizontal="6dp"
-                            android:text="Pesan"
-                            android:textAllCaps="false"
-                            android:textColor="@color/text_primary"
-                            android:textSize="12sp"
-                            android:textStyle="bold"
-                            app:autoSizeMaxTextSize="12sp"
-                            app:autoSizeMinTextSize="10sp"
-                            app:autoSizeTextType="uniform"
-                            app:backgroundTint="@color/surface_subtle"
-                            app:cornerRadius="12dp"
-                            app:icon="@drawable/ic_chat"
-                            app:iconGravity="textStart"
-                            app:iconPadding="4dp"
-                            app:iconSize="15dp"
-                            app:iconTint="@color/primary"
-                            app:strokeColor="@color/stroke_subtle"
-                            app:strokeWidth="1dp" />
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1.25"
+                            android:clipChildren="false"
+                            android:clipToPadding="false"
+                            android:gravity="center_horizontal"
+                            android:orientation="vertical">
 
-                        <com.google.android.material.button.MaterialButton
-                            android:id="@+id/btnConvoyMenu"
-                            style="@style/Widget.Material3.Button.OutlinedButton"
-                            android:layout_width="46dp"
-                            android:layout_height="46dp"
-                            android:contentDescription="Menu konvoi"
-                            android:insetLeft="0dp"
-                            android:insetTop="0dp"
-                            android:insetRight="0dp"
-                            android:insetBottom="0dp"
-                            android:minWidth="46dp"
-                            android:padding="0dp"
-                            app:backgroundTint="@color/surface_subtle"
-                            app:cornerRadius="12dp"
-                            app:icon="@drawable/ic_more"
-                            app:iconGravity="textStart"
-                            app:iconPadding="0dp"
-                            app:iconTint="@color/text_primary"
-                            app:strokeColor="@color/stroke_subtle"
-                            app:strokeWidth="1dp" />
+                            <com.google.android.material.button.MaterialButton
+                                android:id="@+id/btnPtt"
+                                style="@style/Widget.Material3.Button.UnelevatedButton"
+                                android:layout_width="66dp"
+                                android:layout_height="66dp"
+                                android:layout_marginTop="-20dp"
+                                android:contentDescription="@string/cd_ptt"
+                                android:insetLeft="0dp"
+                                android:insetTop="0dp"
+                                android:insetRight="0dp"
+                                android:insetBottom="0dp"
+                                android:minWidth="66dp"
+                                android:padding="0dp"
+                                app:backgroundTint="@color/primary"
+                                app:cornerRadius="999dp"
+                                app:elevation="6dp"
+                                app:icon="@drawable/ic_mic"
+                                app:iconGravity="textStart"
+                                app:iconPadding="0dp"
+                                app:iconSize="28dp"
+                                app:iconTint="@color/on_primary_btn"
+                                app:strokeColor="@color/surface_card"
+                                app:strokeWidth="4dp" />
+
+                            <TextView
+                                android:id="@+id/tvPttLabel"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="5dp"
+                                android:text="Tahan bicara"
+                                android:textColor="@color/primary"
+                                android:textSize="10sp"
+                                android:textStyle="bold" />
+                        </LinearLayout>
+
+                        <!-- 4. Pesan -->
+                        <LinearLayout
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:gravity="center_horizontal"
+                            android:orientation="vertical">
+
+                            <com.google.android.material.button.MaterialButton
+                                android:id="@+id/btnQuickMessage"
+                                style="@style/Widget.Material3.Button.TonalButton"
+                                android:layout_width="48dp"
+                                android:layout_height="48dp"
+                                android:contentDescription="Pesan"
+                                android:insetLeft="0dp"
+                                android:insetTop="0dp"
+                                android:insetRight="0dp"
+                                android:insetBottom="0dp"
+                                android:minWidth="48dp"
+                                android:padding="0dp"
+                                app:backgroundTint="@color/primary_container"
+                                app:cornerRadius="16dp"
+                                app:icon="@drawable/ic_chat"
+                                app:iconGravity="textStart"
+                                app:iconPadding="0dp"
+                                app:iconSize="22dp"
+                                app:iconTint="@color/primary" />
+
+                            <TextView
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="5dp"
+                                android:text="Pesan"
+                                android:textColor="@color/text_secondary"
+                                android:textSize="10sp"
+                                android:textStyle="bold" />
+                        </LinearLayout>
+
+                        <!-- 5. SOS -->
+                        <LinearLayout
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:gravity="center_horizontal"
+                            android:orientation="vertical">
+
+                            <com.google.android.material.button.MaterialButton
+                                android:id="@+id/btnManualSos"
+                                style="@style/Widget.Material3.Button.UnelevatedButton"
+                                android:layout_width="48dp"
+                                android:layout_height="48dp"
+                                android:contentDescription="@string/cd_sos"
+                                android:insetLeft="0dp"
+                                android:insetTop="0dp"
+                                android:insetRight="0dp"
+                                android:insetBottom="0dp"
+                                android:minWidth="48dp"
+                                android:padding="0dp"
+                                android:text="SOS"
+                                android:textAllCaps="true"
+                                android:textColor="@color/white"
+                                android:textSize="12sp"
+                                android:textStyle="bold"
+                                app:backgroundTint="@color/status_sos"
+                                app:cornerRadius="16dp" />
+
+                            <TextView
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="5dp"
+                                android:text="Darurat"
+                                android:textColor="@color/status_sos"
+                                android:textSize="10sp"
+                                android:textStyle="bold" />
+                        </LinearLayout>
                     </LinearLayout>
 
-                    <!-- Baris 2 (Hero 62dp Ramah Sarung Tangan): PTT + SOS + Tombol Fokus -->
+                    <!-- Mode Fokus Berkendara Hands-Free (>= 56dp target sentuh besar) -->
                     <LinearLayout
+                        android:id="@+id/layoutDrivingFocusDock"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:gravity="center_vertical"
-                        android:orientation="horizontal">
+                        android:orientation="horizontal"
+                        android:paddingTop="4dp"
+                        android:visibility="gone">
 
                         <com.google.android.material.button.MaterialButton
-                            android:id="@+id/btnPtt"
+                            android:id="@+id/btnFocusPtt"
                             android:layout_width="0dp"
-                            android:layout_height="62dp"
+                            android:layout_height="58dp"
                             android:layout_marginEnd="8dp"
-                            android:layout_weight="1.85"
+                            android:layout_weight="1.8"
                             android:contentDescription="@string/cd_ptt"
-                            android:ellipsize="end"
                             android:insetTop="0dp"
                             android:insetBottom="0dp"
-                            android:maxLines="1"
-                            android:minWidth="0dp"
-                            android:paddingHorizontal="10dp"
                             android:text="@string/btn_ptt_hold"
                             android:textAllCaps="false"
                             android:textColor="@color/on_primary_btn"
                             android:textSize="15sp"
                             android:textStyle="bold"
-                            app:autoSizeMaxTextSize="15sp"
-                            app:autoSizeMinTextSize="11sp"
-                            app:autoSizeTextType="uniform"
                             app:backgroundTint="@color/primary"
-                            app:cornerRadius="14dp"
+                            app:cornerRadius="18dp"
                             app:icon="@drawable/ic_mic"
                             app:iconGravity="textStart"
-                            app:iconPadding="6dp"
-                            app:iconSize="20dp"
+                            app:iconSize="22dp"
                             app:iconTint="@color/on_primary_btn" />
 
                         <com.google.android.material.button.MaterialButton
-                            android:id="@+id/btnManualSos"
-                            android:layout_width="0dp"
-                            android:layout_height="62dp"
-                            android:layout_weight="1.15"
+                            android:id="@+id/btnFocusSos"
+                            android:layout_width="76dp"
+                            android:layout_height="58dp"
+                            android:layout_marginEnd="6dp"
                             android:contentDescription="@string/cd_sos"
-                            android:ellipsize="end"
                             android:insetTop="0dp"
                             android:insetBottom="0dp"
-                            android:maxLines="1"
-                            android:minWidth="0dp"
-                            android:paddingHorizontal="8dp"
                             android:text="@string/btn_sos"
-                            android:textAllCaps="false"
+                            android:textAllCaps="true"
                             android:textColor="@color/white"
-                            android:textSize="15sp"
+                            android:textSize="14sp"
                             android:textStyle="bold"
-                            app:autoSizeMaxTextSize="15sp"
-                            app:autoSizeMinTextSize="11sp"
-                            app:autoSizeTextType="uniform"
                             app:backgroundTint="@color/status_sos"
-                            app:cornerRadius="14dp"
-                            app:icon="@drawable/ic_warning"
-                            app:iconGravity="textStart"
-                            app:iconPadding="5dp"
-                            app:iconSize="18dp"
-                            app:iconTint="@color/white" />
+                            app:cornerRadius="18dp" />
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/btnFocusExit"
+                            style="@style/Widget.Material3.Button.OutlinedButton"
+                            android:layout_width="wrap_content"
+                            android:layout_height="58dp"
+                            android:contentDescription="@string/btn_driving_mode_exit"
+                            android:insetTop="0dp"
+                            android:insetBottom="0dp"
+                            android:minWidth="56dp"
+                            android:paddingHorizontal="10dp"
+                            android:text="@string/btn_focus_menu"
+                            android:textAllCaps="false"
+                            android:textSize="12sp"
+                            android:textStyle="bold"
+                            app:cornerRadius="18dp" />
+                    </LinearLayout>
+
+                    <!-- Menu Konvoi, Walkie-Talkie & Fokus -->
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="8dp"
+                        android:gravity="center"
+                        android:orientation="horizontal">
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/btnWalkieTalkie"
+                            style="@style/Widget.Material3.Button.TonalButton"
+                            android:layout_width="wrap_content"
+                            android:layout_height="36dp"
+                            android:layout_marginEnd="6dp"
+                            android:contentDescription="@string/cd_walkie_talkie"
+                            android:insetTop="0dp"
+                            android:insetBottom="0dp"
+                            android:minWidth="0dp"
+                            android:paddingHorizontal="12dp"
+                            android:text="@string/btn_walkie_talkie"
+                            android:textAllCaps="false"
+                            android:textColor="@color/on_accent_container"
+                            android:textSize="11sp"
+                            android:textStyle="bold"
+                            app:backgroundTint="@color/accent_container"
+                            app:cornerRadius="12dp"
+                            app:icon="@drawable/ic_mic"
+                            app:iconSize="15dp"
+                            app:iconTint="@color/on_accent_container" />
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/btnConvoyMenu"
+                            style="@style/Widget.Material3.Button.TextButton"
+                            android:layout_width="wrap_content"
+                            android:layout_height="36dp"
+                            android:insetTop="0dp"
+                            android:insetBottom="0dp"
+                            android:minWidth="0dp"
+                            android:paddingHorizontal="10dp"
+                            android:text="@string/btn_convoy_menu"
+                            android:textAllCaps="false"
+                            android:textColor="@color/text_secondary"
+                            android:textSize="11sp"
+                            android:textStyle="bold"
+                            app:icon="@drawable/ic_more"
+                            app:iconSize="16dp"
+                            app:iconTint="@color/text_secondary" />
 
                         <com.google.android.material.button.MaterialButton
                             android:id="@+id/btnExpandFocusTools"
                             style="@style/Widget.Material3.Button.TonalButton"
-                            android:layout_width="52dp"
-                            android:layout_height="62dp"
+                            android:layout_width="wrap_content"
+                            android:layout_height="36dp"
                             android:layout_marginStart="6dp"
-                            android:contentDescription="Tampilkan alat konvoi"
-                            android:insetLeft="0dp"
+                            android:contentDescription="@string/cd_expand_focus_tools"
                             android:insetTop="0dp"
-                            android:insetRight="0dp"
                             android:insetBottom="0dp"
-                            android:minWidth="52dp"
-                            android:padding="0dp"
+                            android:text="@string/btn_show_tools"
+                            android:textAllCaps="false"
+                            android:textSize="11sp"
                             android:visibility="gone"
                             app:backgroundTint="@color/surface_subtle"
-                            app:cornerRadius="14dp"
-                            app:icon="@drawable/ic_more"
-                            app:iconGravity="textStart"
-                            app:iconPadding="0dp"
-                            app:iconTint="@color/text_primary" />
+                            app:cornerRadius="12dp" />
                     </LinearLayout>
                 </LinearLayout>
             </LinearLayout>

@@ -148,6 +148,39 @@ public class ConvoyMonitorTest {
     }
 
     @Test
+    public void longIntactConvoy_doesNotFalseAlarmRearRider() {
+        ConvoyMonitor monitor = new ConvoyMonitor();
+        monitor.setSeparationThresholdMeters(500f);
+        AtomicInteger sepCount = new AtomicInteger();
+        ConvoyMonitor.MonitorListener listener = new ConvoyMonitor.MonitorListener() {
+            @Override
+            public void onMemberSeparated(Member member, float distanceMeters, boolean shouldSuggestTransit) {
+                sepCount.incrementAndGet();
+            }
+            @Override public void onMemberStoppedTooLong(Member member) {}
+        };
+
+        // 5 kendaraan berjarak ~220m antar-anggota (ekor ~880m dari Host > 500m, tapi formasi utuh!)
+        List<Member> t0 = Arrays.asList(
+                makeMember("host", -7.2800, 112.7949, 45f, "OK", 10_000L, true),
+                makeMember("m1", -7.2820, 112.7949, 45f, "OK", 10_000L, true),
+                makeMember("m2", -7.2840, 112.7949, 45f, "OK", 10_000L, true),
+                makeMember("m3", -7.2860, 112.7949, 45f, "OK", 10_000L, true),
+                makeMember("m4", -7.2880, 112.7949, 45f, "OK", 10_000L, true)
+        );
+        List<Member> t1 = Arrays.asList(
+                makeMember("host", -7.2800, 112.7949, 45f, "OK", 50_000L, true),
+                makeMember("m1", -7.2820, 112.7949, 45f, "OK", 50_000L, true),
+                makeMember("m2", -7.2840, 112.7949, 45f, "OK", 50_000L, true),
+                makeMember("m3", -7.2860, 112.7949, 45f, "OK", 50_000L, true),
+                makeMember("m4", -7.2880, 112.7949, 45f, "OK", 50_000L, true)
+        );
+        monitor.evaluateAt("host", t0, 10_000L, listener);
+        monitor.evaluateAt("host", t1, 50_000L, listener);
+        assertEquals("Intact long convoy must not trigger false separation", 0, sepCount.get());
+    }
+
+    @Test
     public void memberStopped2MinWhileHostMoving_triggersStopped() {
         ConvoyMonitor monitor = new ConvoyMonitor();
         AtomicInteger stopCount = new AtomicInteger();

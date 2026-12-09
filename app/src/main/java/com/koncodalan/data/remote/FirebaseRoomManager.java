@@ -3,6 +3,8 @@ package com.koncodalan.data.remote;
 import android.util.Pair;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import com.google.firebase.auth.FirebaseAuth;
+import com.google.firebase.auth.FirebaseUser;
 import com.google.firebase.database.DataSnapshot;
 import com.google.firebase.database.DatabaseError;
 import com.google.firebase.database.DatabaseReference;
@@ -33,6 +35,7 @@ public class FirebaseRoomManager {
     private final DatabaseReference roomsRef;
     private final List<Pair<Query, ValueEventListener>> activeListeners = new ArrayList<>();
     private final Set<String> seenBroadcastIds = new HashSet<>();
+    private final Set<String> seenVoiceClipIds = new HashSet<>();
 
     public interface RoomCallback {
         void onSuccess(String roomCode);
@@ -49,6 +52,10 @@ public class FirebaseRoomManager {
 
     public interface BroadcastListener {
         void onNewBroadcast(String id, String senderName, String message);
+    }
+
+    public interface VoiceClipListener {
+        void onNewVoiceClip(String id, String senderName, String audioBase64);
     }
 
     public interface RoomStatusListener {
@@ -120,7 +127,9 @@ public class FirebaseRoomManager {
                     attemptCreateRoom(meta, hostMember, attempt + 1, callback);
                     return;
                 }
+                sanitizeMemberForWrite(hostMember);
                 hostMember.setOnline(true);
+                hostMember.setLastUpdated(currentServerTimeMs());
                 roomNode.child("members")
                         .child(hostMember.getUid())
                         .setValue(hostMember)
@@ -149,7 +158,9 @@ public class FirebaseRoomManager {
                     callback.onError("Konvoi di room " + roomCode + " sudah berakhir.");
                     return;
                 }
+                sanitizeMemberForWrite(member);
                 member.setOnline(true);
+                member.setLastUpdated(currentServerTimeMs());
                 roomNode.child("members").child(member.getUid()).setValue(member)
                         .addOnSuccessListener(u -> callback.onSuccess(roomCode))
                         .addOnFailureListener(e -> callback.onError(e.getMessage()));
@@ -162,13 +173,30 @@ public class FirebaseRoomManager {
         });
     }
 
+    private static volatile long serverTimeOffsetMs = 0L;
+
+    public static long currentServerTimeMs() {
+        return System.currentTimeMillis() + serverTimeOffsetMs;
+    }
+
     /**
-     * Mengaktifkan presence system (.info/connected + onDisconnect):
+     * Mengaktifkan presence system (.info/connected + onDisconnect + .info/serverTimeOffset):
      * Jika HP mati / sinyal putus mendadak, status online otomatis false (Last Known Location),
-     * dan indikator Offline/Online di UI diperbarui real-time.
+     * dan offset jam server disinkronkan agar perbedaan jam antar HP tidak menyebabkan false offline.
      */
     public void monitorConnectionAndPresence(String roomCode, String uid, ConnectionListener listener) {
         if (roomCode == null || uid == null) return;
+        DatabaseReference offsetRef = database.getReference(".info/serverTimeOffset");
+        registerListener(offsetRef, new ValueEventListener() {
+            @Override
+            public void onDataChange(@NonNull DataSnapshot snapshot) {
+                Long offset = snapshot.getValue(Long.class);
+                if (offset != null) serverTimeOffsetMs = offset;
+            }
+            @Override
+            public void onCancelled(@NonNull DatabaseError error) {}
+        });
+
         DatabaseReference connectedRef = database.getReference(".info/connected");
         DatabaseReference myMemberRef = roomsRef.child(roomCode).child("members").child(uid);
 
@@ -185,7 +213,7 @@ public class FirebaseRoomManager {
 
                     Map<String, Object> onlineUpdate = new HashMap<>();
                     onlineUpdate.put("online", true);
-                    onlineUpdate.put("lastUpdated", System.currentTimeMillis());
+                    onlineUpdate.put("lastUpdated", ServerValue.TIMESTAMP);
                     myMemberRef.updateChildren(onlineUpdate);
                 }
                 if (listener != null) {
@@ -201,6 +229,12 @@ public class FirebaseRoomManager {
 
     public void updateMemberLocation(String roomCode, String uid, double lat, double lng,
                                      float speed, float bearing, @Nullable String status) {
+        updateMemberLocationWithCallback(roomCode, uid, lat, lng, speed, bearing, status, null);
+    }
+
+    public void updateMemberLocationWithCallback(String roomCode, String uid, double lat, double lng,
+                                                 float speed, float bearing, @Nullable String status,
+                                                 @Nullable Runnable onServerAcknowledged) {
         if (roomCode == null || uid == null) return;
         Map<String, Object> updates = new HashMap<>();
         updates.put("lat", lat);
@@ -211,9 +245,12 @@ public class FirebaseRoomManager {
         if (status != null) {
             updates.put("status", status);
         }
-        updates.put("lastUpdated", System.currentTimeMillis());
+        updates.put("lastUpdated", ServerValue.TIMESTAMP);
 
-        roomsRef.child(roomCode).child("members").child(uid).updateChildren(updates);
+        roomsRef.child(roomCode).child("members").child(uid).updateChildren(updates)
+                .addOnSuccessListener(u -> {
+                    if (onServerAcknowledged != null) onServerAcknowledged.run();
+                });
     }
 
     private void registerListener(Query query, ValueEventListener vel) {
@@ -227,6 +264,7 @@ public class FirebaseRoomManager {
         }
         activeListeners.clear();
         seenBroadcastIds.clear();
+        seenVoiceClipIds.clear();
     }
 
     public void listenRoomMeta(String roomCode, RoomMetaListener listener) {
@@ -296,18 +334,25 @@ public class FirebaseRoomManager {
 
     /**
      * Antrean broadcast append-only (push) agar pesan bersamaan dari Host/AI/SOS tidak saling menimpa.
+     * Menyertakan senderUid terverifikasi FirebaseAuth dan timestamp server.
      */
     public void sendBroadcast(String roomCode, String senderName, String message) {
         if (roomCode == null || message == null || message.trim().isEmpty()) return;
+        String senderUid = getAuthenticatedUid();
+        if (senderUid == null) return;
+        String safeSender = sanitizeBoundedText(senderName, "KoncoDalan", 80);
+        String safeMessage = sanitizeBoundedText(message, "", 500);
+        if (safeMessage.isEmpty()) return;
         Map<String, Object> data = new HashMap<>();
-        data.put("sender", senderName != null ? senderName : "KoncoDalan");
-        data.put("message", message.trim());
-        data.put("timestamp", System.currentTimeMillis());
+        data.put("sender", safeSender);
+        data.put("senderUid", senderUid);
+        data.put("message", safeMessage);
+        data.put("timestamp", ServerValue.TIMESTAMP);
         roomsRef.child(roomCode).child("broadcasts").push().setValue(data);
     }
 
     public ValueEventListener listenBroadcasts(String roomCode, BroadcastListener listener) {
-        final long attachedAtMs = System.currentTimeMillis() - 2000L;
+        final long attachedAtMs = currentServerTimeMs() - 2000L;
         Query query = roomsRef.child(roomCode).child("broadcasts").limitToLast(5);
         ValueEventListener vel = new ValueEventListener() {
             @Override
@@ -336,7 +381,68 @@ public class FirebaseRoomManager {
         return vel;
     }
 
+    /**
+     * Kirim klip suara Walkie-Talkie singkat (AMR_NB base64 <= 32 KB) ke rombongan.
+     */
+    public void sendVoiceClip(String roomCode, String senderName, String audioBase64, long durationMs) {
+        if (roomCode == null || audioBase64 == null || audioBase64.isEmpty() || audioBase64.length() > 32_000) {
+            return;
+        }
+        String senderUid = getAuthenticatedUid();
+        if (senderUid == null) return;
+        Map<String, Object> data = new HashMap<>();
+        data.put("sender", sanitizeBoundedText(senderName, "Pengendara", 80));
+        data.put("senderUid", senderUid);
+        data.put("audioBase64", audioBase64);
+        data.put("durationMs", Math.max(0L, Math.min(8000L, durationMs)));
+        data.put("timestamp", ServerValue.TIMESTAMP);
+        roomsRef.child(roomCode).child("voice_clips").push().setValue(data);
+    }
+
+    public ValueEventListener listenVoiceClips(String roomCode, @Nullable String myUid, VoiceClipListener listener) {
+        final long attachedAtMs = currentServerTimeMs() - 2000L;
+        Query query = roomsRef.child(roomCode).child("voice_clips").limitToLast(3);
+        ValueEventListener vel = new ValueEventListener() {
+            @Override
+            public void onDataChange(@NonNull DataSnapshot snapshot) {
+                for (DataSnapshot child : snapshot.getChildren()) {
+                    String id = child.getKey();
+                    if (id == null || seenVoiceClipIds.contains(id)) continue;
+                    Long ts = child.child("timestamp").getValue(Long.class);
+                    if (ts != null && ts < attachedAtMs) {
+                        seenVoiceClipIds.add(id);
+                        continue;
+                    }
+                    String senderUid = child.child("senderUid").getValue(String.class);
+                    if (myUid != null && myUid.equals(senderUid)) {
+                        seenVoiceClipIds.add(id);
+                        continue; // jangan putar ulang suara sendiri (anti-echo)
+                    }
+                    String sender = child.child("sender").getValue(String.class);
+                    String audio = child.child("audioBase64").getValue(String.class);
+                    if (sender != null && audio != null && !audio.isEmpty()) {
+                        seenVoiceClipIds.add(id);
+                        listener.onNewVoiceClip(id, sender, audio);
+                    }
+                }
+            }
+
+            @Override
+            public void onCancelled(@NonNull DatabaseError error) {}
+        };
+        registerListener(query, vel);
+        return vel;
+    }
+
     public void reportHazard(String roomCode, Hazard hazard) {
+        if (roomCode == null || hazard == null) return;
+        String reporterUid = hazard.getReportedByUid();
+        if (reporterUid == null || reporterUid.trim().isEmpty()) {
+            reporterUid = getAuthenticatedUid();
+        }
+        if (reporterUid == null) return;
+        hazard.setReportedByUid(reporterUid);
+        hazard.setReportedBy(sanitizeBoundedText(hazard.getReportedBy(), "Pengendara", 80));
         DatabaseReference ref = roomsRef.child(roomCode).child("hazards").push();
         hazard.setId(ref.getKey());
         ref.setValue(hazard);
@@ -374,11 +480,38 @@ public class FirebaseRoomManager {
     }
 
     /**
-     * Ambil alih peran Host jika Host asli terputus > 2 menit.
+     * Ambil alih peran Host secara atomik (runTransaction) jika Host asli terputus >= 2 menit.
      */
     public void claimHostRole(String roomCode, String newHostUid) {
+        claimHostRole(roomCode, newHostUid, null);
+    }
+
+    public void claimHostRole(String roomCode, String newHostUid, @Nullable RoomCallback callback) {
         if (roomCode == null || newHostUid == null) return;
-        roomsRef.child(roomCode).child("meta").child("hostUid").setValue(newHostUid);
+        roomsRef.child(roomCode).child("meta").runTransaction(new Transaction.Handler() {
+            @NonNull
+            @Override
+            public Transaction.Result doTransaction(@NonNull MutableData currentData) {
+                Object val = currentData.getValue();
+                if (val == null) return Transaction.abort();
+                String status = currentData.child("status").getValue(String.class);
+                if (Constants.ROOM_FINISHED.equals(status)) return Transaction.abort();
+                currentData.child("hostUid").setValue(newHostUid);
+                return Transaction.success(currentData);
+            }
+
+            @Override
+            public void onComplete(@Nullable DatabaseError error, boolean committed, @Nullable DataSnapshot snapshot) {
+                if (callback == null) return;
+                if (error != null) {
+                    callback.onError("Gagal ambil alih Host: " + error.getMessage());
+                } else if (!committed) {
+                    callback.onError("Host tidak dapat diambil alih saat ini.");
+                } else {
+                    callback.onSuccess(roomCode);
+                }
+            }
+        });
     }
 
     public void clearTransits(String roomCode) {
@@ -386,7 +519,25 @@ public class FirebaseRoomManager {
     }
 
     /**
-     * Hapus node sementara (transit, hazard, broadcast) saat Host mengakhiri konvoi demi privasi & kebersihan DB.
+     * Akhiri room secara berurutan: set status FINISHED (dan hapus koordinat tujuan) terlebih dahulu,
+     * lalu bersihkan transits, hazards, broadcasts, dan seluruh node members (termasuk yang offline)
+     * demi privasi lokasi.
+     */
+    public void finishAndCleanupRoom(String roomCode) {
+        if (roomCode == null) return;
+        DatabaseReference roomNode = roomsRef.child(roomCode);
+        Map<String, Object> metaFinish = new HashMap<>();
+        metaFinish.put("status", Constants.ROOM_FINISHED);
+        metaFinish.put("destinationName", "");
+        metaFinish.put("destLat", 0.0);
+        metaFinish.put("destLng", 0.0);
+        roomNode.child("meta").updateChildren(metaFinish)
+                .addOnSuccessListener(u -> cleanupFinishedRoomData(roomCode));
+    }
+
+    /**
+     * Hapus node sementara (transit, hazard, broadcast, members) saat Host mengakhiri konvoi
+     * demi privasi lokasi (termasuk anggota yang offline) & kebersihan DB.
      */
     public void cleanupFinishedRoomData(String roomCode) {
         if (roomCode == null) return;
@@ -394,6 +545,32 @@ public class FirebaseRoomManager {
         roomNode.child("transits").removeValue();
         roomNode.child("hazards").removeValue();
         roomNode.child("broadcasts").removeValue();
+        roomNode.child("voice_clips").removeValue();
+        roomNode.child("members").removeValue();
+    }
+
+    @Nullable
+    private String getAuthenticatedUid() {
+        FirebaseUser user = FirebaseAuth.getInstance().getCurrentUser();
+        return user != null ? user.getUid() : null;
+    }
+
+    private void sanitizeMemberForWrite(Member member) {
+        if (member == null) return;
+        member.setName(sanitizeBoundedText(member.getName(), "Pengendara", 80));
+        if (!"MOTOR".equals(member.getVehicleType()) && !"MOBIL".equals(member.getVehicleType())) {
+            member.setVehicleType("MOTOR");
+        }
+        if (member.getStatus() == null || member.getStatus().trim().isEmpty()) {
+            member.setStatus(Constants.STATUS_OK);
+        }
+    }
+
+    private static String sanitizeBoundedText(@Nullable String raw, String fallback, int maxLen) {
+        if (raw == null) return fallback;
+        String trimmed = raw.trim();
+        if (trimmed.isEmpty()) return fallback;
+        return trimmed.length() > maxLen ? trimmed.substring(0, maxLen) : trimmed;
     }
 
     public void leaveRoom(String roomCode, String uid) {

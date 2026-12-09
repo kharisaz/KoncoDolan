@@ -9,8 +9,8 @@ import retrofit2.converter.gson.GsonConverterFactory;
 
 public class RetrofitClient {
 
-    private static final String OVERPASS_BASE_URL = "https://overpass-api.de/api/";
-    private static final String PHOTON_BASE_URL = "https://photon.komoot.io/";
+    private static final String OVERPASS_BASE_URL = Constants.OVERPASS_BASE_URL;
+    private static final String PHOTON_BASE_URL = Constants.PHOTON_BASE_URL;
 
     private static final OkHttpClient sharedHttpClient = new OkHttpClient.Builder()
             .connectTimeout(12, TimeUnit.SECONDS)

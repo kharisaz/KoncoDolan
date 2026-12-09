@@ -26,7 +26,12 @@ public class PreferencesManager {
     private static final String KEY_MAP_THEME_MODE = "map_theme_mode";
     private static final String KEY_SEPARATION_METERS = "separation_meters";
     private static final String KEY_AUTO_DRIVING_MODE = "auto_driving_mode";
+    private static final String KEY_AUTO_OFFLINE_MAP_CACHE = "auto_offline_map_cache";
     private static final String KEY_FALSE_ALARM_COUNT = "false_alarm_count";
+    private static final String KEY_PENDING_SOS_ROOM = "pending_sos_room";
+    private static final String KEY_PENDING_SOS_LAT = "pending_sos_lat";
+    private static final String KEY_PENDING_SOS_LNG = "pending_sos_lng";
+    private static final String KEY_PENDING_SOS_SOURCE = "pending_sos_source";
     private static final String KEY_RECENT_PLACES = "recent_places_json";
     private static final String KEY_FAVORITE_PLACES = "favorite_places_json";
     private static final int MAX_RECENT_PLACES = 5;
@@ -127,9 +132,59 @@ public class PreferencesManager {
         prefs.edit().putBoolean(KEY_AUTO_DRIVING_MODE, enabled).apply();
     }
 
+    public boolean isAutoOfflineMapCacheEnabled() {
+        return prefs.getBoolean(KEY_AUTO_OFFLINE_MAP_CACHE, true);
+    }
+
+    public void setAutoOfflineMapCacheEnabled(boolean enabled) {
+        prefs.edit().putBoolean(KEY_AUTO_OFFLINE_MAP_CACHE, enabled).apply();
+    }
+
+    public void savePendingSos(String roomCode, double lat, double lng, String source) {
+        if (roomCode == null) return;
+        prefs.edit()
+                .putString(KEY_PENDING_SOS_ROOM, roomCode)
+                .putLong(KEY_PENDING_SOS_LAT, Double.doubleToLongBits(lat))
+                .putLong(KEY_PENDING_SOS_LNG, Double.doubleToLongBits(lng))
+                .putString(KEY_PENDING_SOS_SOURCE, source != null ? source : Constants.SOS_SOURCE_MANUAL)
+                .apply();
+    }
+
+    public boolean hasPendingSosForRoom(String roomCode) {
+        if (roomCode == null) return false;
+        return roomCode.equals(prefs.getString(KEY_PENDING_SOS_ROOM, ""));
+    }
+
+    public double getPendingSosLat() {
+        return Double.longBitsToDouble(
+                prefs.getLong(KEY_PENDING_SOS_LAT, Double.doubleToLongBits(getLastLat())));
+    }
+
+    public double getPendingSosLng() {
+        return Double.longBitsToDouble(
+                prefs.getLong(KEY_PENDING_SOS_LNG, Double.doubleToLongBits(getLastLng())));
+    }
+
+    public String getPendingSosSource() {
+        return prefs.getString(KEY_PENDING_SOS_SOURCE, Constants.SOS_SOURCE_MANUAL);
+    }
+
+    public void clearPendingSos() {
+        prefs.edit()
+                .remove(KEY_PENDING_SOS_ROOM)
+                .remove(KEY_PENDING_SOS_LAT)
+                .remove(KEY_PENDING_SOS_LNG)
+                .remove(KEY_PENDING_SOS_SOURCE)
+                .apply();
+    }
+
     public void recordFalseAlarmFeedback() {
         int current = prefs.getInt(KEY_FALSE_ALARM_COUNT, 0);
         prefs.edit().putInt(KEY_FALSE_ALARM_COUNT, current + 1).apply();
+    }
+
+    public void resetFalseAlarmCalibration() {
+        prefs.edit().putInt(KEY_FALSE_ALARM_COUNT, 0).apply();
     }
 
     public int getFalseAlarmCount() {

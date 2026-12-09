@@ -1,202 +1,347 @@
 <?xml version="1.0" encoding="utf-8"?>
-<androidx.core.widget.NestedScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:background="@color/surface_card"
-    android:fillViewport="true">
+    android:orientation="vertical">
 
-    <LinearLayout
+    <androidx.core.widget.NestedScrollView
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:orientation="vertical"
-        android:paddingHorizontal="20dp"
-        android:paddingTop="12dp"
-        android:paddingBottom="28dp">
-
-        <View
-            android:layout_width="40dp"
-            android:layout_height="4dp"
-            android:layout_gravity="center_horizontal"
-            android:layout_marginBottom="10dp"
-            android:background="@drawable/bg_drag_handle" />
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:fillViewport="true">
 
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:gravity="center_vertical"
-            android:orientation="horizontal">
+            android:orientation="vertical"
+            android:paddingHorizontal="20dp"
+            android:paddingTop="12dp"
+            android:paddingBottom="16dp">
 
-            <TextView
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:text="Evaluasi Perjalanan"
-                android:textColor="@color/text_primary"
-                android:textSize="18sp"
-                android:textStyle="bold" />
+            <View
+                android:layout_width="40dp"
+                android:layout_height="4dp"
+                android:layout_gravity="center_horizontal"
+                android:layout_marginBottom="10dp"
+                android:background="@drawable/bg_drag_handle" />
 
-            <com.google.android.material.button.MaterialButton
-                android:id="@+id/btnCloseDebrief"
-                style="@style/Widget.Material3.Button.IconButton"
-                android:layout_width="44dp"
-                android:layout_height="44dp"
-                android:contentDescription="@string/action_close"
-                app:icon="@drawable/ic_close"
-                app:iconTint="@color/text_secondary" />
-        </LinearLayout>
-
-        <com.google.android.material.progressindicator.LinearProgressIndicator
-            android:id="@+id/pbDebriefLoading"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="6dp"
-            android:indeterminate="true"
-            app:indicatorColor="@color/primary" />
-
-        <!-- Kartu Visual Siap Bagikan (Dirender ke PNG untuk WhatsApp / Story) -->
-        <com.google.android.material.card.MaterialCardView
-            android:id="@+id/cardShareableRide"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="10dp"
-            app:cardBackgroundColor="#0F172A"
-            app:cardCornerRadius="20dp"
-            app:cardElevation="0dp"
-            app:strokeColor="#334155"
-            app:strokeWidth="1dp">
-
+            <!-- Header Screen 18: Bagikan Story + 9:16 PNG badge -->
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:orientation="vertical"
-                android:padding="16dp">
-
-                <!-- Header Kartu: Brand + Predikat -->
-                <LinearLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:gravity="center_vertical"
-                    android:orientation="horizontal">
-
-                    <TextView
-                        android:layout_width="0dp"
-                        android:layout_height="wrap_content"
-                        android:layout_weight="1"
-                        android:letterSpacing="0.08"
-                        android:text="KONCODALAN • RIDE DEBRIEF"
-                        android:textColor="#818CF8"
-                        android:textSize="10sp"
-                        android:textStyle="bold" />
-
-                    <TextView
-                        android:id="@+id/tvDebriefVerdict"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:background="@drawable/bg_pill_badge"
-                        android:paddingHorizontal="10dp"
-                        android:paddingVertical="3dp"
-                        android:text="Menganalisis…"
-                        android:textColor="@color/on_primary_container"
-                        android:textSize="10sp"
-                        android:textStyle="bold" />
-                </LinearLayout>
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
 
                 <TextView
-                    android:id="@+id/tvDebriefDest"
-                    android:layout_width="match_parent"
+                    android:layout_width="0dp"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="6dp"
-                    android:text="Tujuan Perjalanan"
-                    android:textColor="#F8FAFC"
+                    android:layout_weight="1"
+                    android:text="Bagikan Story"
+                    android:textColor="@color/text_primary"
                     android:textSize="18sp"
                     android:textStyle="bold" />
 
                 <TextView
-                    android:id="@+id/tvDebriefMeta"
-                    android:layout_width="match_parent"
+                    android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="2dp"
-                    android:textColor="#94A3B8"
-                    android:textSize="12sp" />
+                    android:background="@drawable/bg_pill_badge"
+                    android:backgroundTint="@color/primary_container"
+                    android:paddingHorizontal="10dp"
+                    android:paddingVertical="4dp"
+                    android:text="9:16 PNG"
+                    android:textColor="@color/primary"
+                    android:textSize="11sp"
+                    android:textStyle="bold" />
 
-                <!-- 4 Statistik Utama -->
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnCloseDebrief"
+                    style="@style/Widget.Material3.Button.IconButton"
+                    android:layout_width="40dp"
+                    android:layout_height="40dp"
+                    android:layout_marginStart="4dp"
+                    android:contentDescription="@string/action_close"
+                    app:icon="@drawable/ic_close"
+                    app:iconTint="@color/text_secondary" />
+            </LinearLayout>
+
+            <com.google.android.material.progressindicator.LinearProgressIndicator
+                android:id="@+id/pbDebriefLoading"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:indeterminate="true"
+                app:indicatorColor="@color/primary" />
+
+            <!-- Kartu Story 9:16 Ala Strava (Dirender ke PNG untuk IG Story / WA — Screen 18) -->
+            <LinearLayout
+                android:id="@+id/cardShareableRide"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:background="@drawable/bg_story_card_gradient"
+                android:orientation="vertical"
+                android:padding="18dp">
+
+                <!-- Header Kartu: Kicker + Tujuan + Kotak 0 SOS AMAN -->
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="12dp"
-                    android:background="#1E293B"
-                    android:orientation="horizontal"
-                    android:padding="10dp">
+                    android:gravity="top"
+                    android:orientation="horizontal">
 
                     <LinearLayout
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
+                        android:layout_marginEnd="10dp"
                         android:layout_weight="1"
                         android:orientation="vertical">
 
                         <TextView
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="Jarak"
-                            android:textColor="#94A3B8"
-                            android:textSize="10sp" />
+                            android:letterSpacing="0.1"
+                            android:text="KONCODALAN · CONVOY RECAP"
+                            android:textColor="#A5B4FC"
+                            android:textSize="10sp"
+                            android:textStyle="bold" />
+
+                        <TextView
+                            android:id="@+id/tvDebriefDest"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="3dp"
+                            android:ellipsize="end"
+                            android:maxLines="2"
+                            android:text="TUJUAN PERJALANAN"
+                            android:textAllCaps="true"
+                            android:textColor="#F8FAFC"
+                            android:textSize="21sp"
+                            android:textStyle="bold" />
+
+                        <TextView
+                            android:id="@+id/tvDebriefMeta"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="2dp"
+                            android:textColor="#CBD5E1"
+                            android:textSize="11.5sp" />
+                    </LinearLayout>
+
+                    <LinearLayout
+                        android:id="@+id/boxDebriefSafety"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:background="@drawable/bg_story_stat_box"
+                        android:backgroundTint="#3310B981"
+                        android:gravity="center"
+                        android:orientation="vertical"
+                        android:paddingHorizontal="11dp"
+                        android:paddingVertical="7dp">
+
+                        <TextView
+                            android:id="@+id/tvDebriefSosChip"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="0 SOS"
+                            android:textColor="#34D399"
+                            android:textSize="13.5sp"
+                            android:textStyle="bold" />
+
+                        <TextView
+                            android:id="@+id/tvDebriefVerdict"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:letterSpacing="0.06"
+                            android:text="AMAN"
+                            android:textAllCaps="true"
+                            android:textColor="#34D399"
+                            android:textSize="9sp"
+                            android:textStyle="bold" />
+                    </LinearLayout>
+                </LinearLayout>
+
+                <!-- Visualisasi Jejak Rute Ala Strava (Screen 18) -->
+                <FrameLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="168dp"
+                    android:layout_marginTop="14dp"
+                    android:background="@drawable/bg_story_stat_box"
+                    android:backgroundTint="#12FFFFFF">
+
+                    <com.koncodalan.ui.RouteTraceView
+                        android:id="@+id/routeTraceView"
+                        android:layout_width="match_parent"
+                        android:layout_height="match_parent" />
+
+                    <TextView
+                        android:id="@+id/tvDebriefTimeline"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_gravity="bottom|start"
+                        android:ellipsize="end"
+                        android:maxLines="1"
+                        android:paddingHorizontal="12dp"
+                        android:paddingBottom="10dp"
+                        android:textColor="#CBD5E1"
+                        android:textSize="10.5sp"
+                        android:textStyle="bold" />
+                </FrameLayout>
+
+                <!-- 3 Statistik Utama (Jarak, Durasi, Rata-rata) -->
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="12dp"
+                    android:background="@drawable/bg_story_stat_box"
+                    android:orientation="horizontal"
+                    android:paddingVertical="12dp">
+
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:gravity="center"
+                        android:orientation="vertical">
 
                         <TextView
                             android:id="@+id/tvDebriefDist"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:text="0 km"
-                            android:textColor="#F8FAFC"
-                            android:textSize="14sp"
+                            android:textColor="#FFFFFF"
+                            android:textSize="17sp"
                             android:textStyle="bold" />
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="2dp"
+                            android:text="Jarak"
+                            android:textColor="#CBD5E1"
+                            android:textSize="10sp" />
                     </LinearLayout>
 
                     <LinearLayout
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
+                        android:gravity="center"
                         android:orientation="vertical">
-
-                        <TextView
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:text="Durasi"
-                            android:textColor="#94A3B8"
-                            android:textSize="10sp" />
 
                         <TextView
                             android:id="@+id/tvDebriefDur"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:text="0 mnt"
-                            android:textColor="#F8FAFC"
-                            android:textSize="14sp"
+                            android:textColor="#FFFFFF"
+                            android:textSize="17sp"
                             android:textStyle="bold" />
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="2dp"
+                            android:text="Durasi"
+                            android:textColor="#CBD5E1"
+                            android:textSize="10sp" />
                     </LinearLayout>
 
                     <LinearLayout
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
+                        android:gravity="center"
                         android:orientation="vertical">
-
-                        <TextView
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:text="Rata-rata"
-                            android:textColor="#94A3B8"
-                            android:textSize="10sp" />
 
                         <TextView
                             android:id="@+id/tvDebriefAvg"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:text="0 km/j"
-                            android:textColor="#F8FAFC"
-                            android:textSize="14sp"
+                            android:textColor="#FFFFFF"
+                            android:textSize="17sp"
                             android:textStyle="bold" />
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="2dp"
+                            android:text="Rata-rata"
+                            android:textColor="#CBD5E1"
+                            android:textSize="10sp" />
                     </LinearLayout>
+                </LinearLayout>
+
+                <!-- 3 Pilar Sekunder: Maks km/j · Singgah · Hambatan (Screen 18) -->
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:orientation="horizontal">
+
+                    <TextView
+                        android:id="@+id/tvDebriefMax"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_marginEnd="6dp"
+                        android:layout_weight="1"
+                        android:background="@drawable/bg_story_stat_box"
+                        android:gravity="center"
+                        android:paddingVertical="8dp"
+                        android:text="Maks 0 km/j"
+                        android:textColor="#CBD5E1"
+                        android:textSize="11sp"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:id="@+id/tvDebriefStopsChip"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_marginEnd="6dp"
+                        android:layout_weight="1"
+                        android:background="@drawable/bg_story_stat_box"
+                        android:gravity="center"
+                        android:paddingVertical="8dp"
+                        android:text="Langsung"
+                        android:textColor="#A5B4FC"
+                        android:textSize="11sp"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:id="@+id/tvDebriefHazardChip"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:background="@drawable/bg_story_stat_box"
+                        android:gravity="center"
+                        android:paddingVertical="8dp"
+                        android:text="0 Hambatan"
+                        android:textColor="#FCD34D"
+                        android:textSize="11sp"
+                        android:textStyle="bold" />
+                </LinearLayout>
+
+                <!-- Kutipan AI Co-Pilot (Screen 18) -->
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="10dp"
+                    android:background="@drawable/bg_story_stat_box"
+                    android:backgroundTint="#12FFFFFF"
+                    android:gravity="top"
+                    android:orientation="horizontal"
+                    android:padding="11dp">
+
+                    <ImageView
+                        android:layout_width="14dp"
+                        android:layout_height="14dp"
+                        android:layout_marginTop="2dp"
+                        android:layout_marginEnd="8dp"
+                        android:contentDescription="AI Recap"
+                        android:src="@drawable/ic_spark"
+                        app:tint="#F59E0B" />
 
                     <LinearLayout
                         android:layout_width="0dp"
@@ -205,247 +350,80 @@
                         android:orientation="vertical">
 
                         <TextView
-                            android:layout_width="wrap_content"
+                            android:id="@+id/tvDebriefSummary"
+                            android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:text="Puncak"
-                            android:textColor="#94A3B8"
-                            android:textSize="10sp" />
+                            android:lineSpacingMultiplier="1.25"
+                            android:text="Menyusun ringkasan perjalanan…"
+                            android:textColor="#E2E8F0"
+                            android:textSize="11.5sp" />
 
                         <TextView
-                            android:id="@+id/tvDebriefMax"
-                            android:layout_width="wrap_content"
+                            android:id="@+id/tvDebriefRoleTip"
+                            android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:text="0 km/j"
+                            android:layout_marginTop="4dp"
                             android:textColor="#F59E0B"
-                            android:textSize="14sp"
-                            android:textStyle="bold" />
+                            android:textSize="10.5sp"
+                            android:textStyle="bold"
+                            android:visibility="gone" />
                     </LinearLayout>
                 </LinearLayout>
-
-                <!-- 3 Pilar Skor Konvoi -->
-                <LinearLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="12dp"
-                    android:orientation="vertical">
-
-                    <!-- Pilar 1: Ritme -->
-                    <LinearLayout
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:orientation="horizontal">
-
-                        <TextView
-                            android:layout_width="0dp"
-                            android:layout_height="wrap_content"
-                            android:layout_weight="1"
-                            android:text="Ritme &amp; Kecepatan"
-                            android:textColor="#E2E8F0"
-                            android:textSize="12sp"
-                            android:textStyle="bold" />
-
-                        <TextView
-                            android:id="@+id/tvScorePace"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:text="85/100"
-                            android:textColor="#818CF8"
-                            android:textSize="12sp"
-                            android:textStyle="bold" />
-                    </LinearLayout>
-
-                    <com.google.android.material.progressindicator.LinearProgressIndicator
-                        android:id="@+id/pbScorePace"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="3dp"
-                        android:max="100"
-                        app:indicatorColor="#818CF8"
-                        app:trackColor="#1E293B"
-                        app:trackCornerRadius="4dp" />
-
-                    <TextView
-                        android:id="@+id/tvNotePace"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="3dp"
-                        android:textColor="#94A3B8"
-                        android:textSize="11sp" />
-
-                    <!-- Pilar 2: Kekompakan -->
-                    <LinearLayout
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="9dp"
-                        android:orientation="horizontal">
-
-                        <TextView
-                            android:layout_width="0dp"
-                            android:layout_height="wrap_content"
-                            android:layout_weight="1"
-                            android:text="Kekompakan Formasi"
-                            android:textColor="#E2E8F0"
-                            android:textSize="12sp"
-                            android:textStyle="bold" />
-
-                        <TextView
-                            android:id="@+id/tvScoreCohesion"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:text="90/100"
-                            android:textColor="#F59E0B"
-                            android:textSize="12sp"
-                            android:textStyle="bold" />
-                    </LinearLayout>
-
-                    <com.google.android.material.progressindicator.LinearProgressIndicator
-                        android:id="@+id/pbScoreCohesion"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="3dp"
-                        android:max="100"
-                        app:indicatorColor="#F59E0B"
-                        app:trackColor="#1E293B"
-                        app:trackCornerRadius="4dp" />
-
-                    <TextView
-                        android:id="@+id/tvNoteCohesion"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="3dp"
-                        android:textColor="#94A3B8"
-                        android:textSize="11sp" />
-
-                    <!-- Pilar 3: Keselamatan -->
-                    <LinearLayout
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="9dp"
-                        android:orientation="horizontal">
-
-                        <TextView
-                            android:layout_width="0dp"
-                            android:layout_height="wrap_content"
-                            android:layout_weight="1"
-                            android:text="Keselamatan &amp; Koordinasi"
-                            android:textColor="#E2E8F0"
-                            android:textSize="12sp"
-                            android:textStyle="bold" />
-
-                        <TextView
-                            android:id="@+id/tvScoreSafety"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:text="95/100"
-                            android:textColor="#10B981"
-                            android:textSize="12sp"
-                            android:textStyle="bold" />
-                    </LinearLayout>
-
-                    <com.google.android.material.progressindicator.LinearProgressIndicator
-                        android:id="@+id/pbScoreSafety"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="3dp"
-                        android:max="100"
-                        app:indicatorColor="#10B981"
-                        app:trackColor="#1E293B"
-                        app:trackCornerRadius="4dp" />
-
-                    <TextView
-                        android:id="@+id/tvNoteSafety"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="3dp"
-                        android:textColor="#94A3B8"
-                        android:textSize="11sp" />
-                </LinearLayout>
-
-                <!-- Ringkasan & Timeline Mini -->
-                <View
-                    android:layout_width="match_parent"
-                    android:layout_height="1dp"
-                    android:layout_marginVertical="12dp"
-                    android:background="#334155" />
-
-                <TextView
-                    android:id="@+id/tvDebriefSummary"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:textColor="#F8FAFC"
-                    android:textSize="12sp" />
-
-                <TextView
-                    android:id="@+id/tvDebriefTimeline"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="8dp"
-                    android:textColor="#CBD5E1"
-                    android:textSize="11sp" />
-
-                <TextView
-                    android:id="@+id/tvDebriefRoleTip"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="8dp"
-                    android:textColor="#F59E0B"
-                    android:textSize="11sp"
-                    android:textStyle="bold" />
             </LinearLayout>
-        </com.google.android.material.card.MaterialCardView>
-
-        <!-- 2 Tombol Bagikan: Gambar PNG + Teks WhatsApp -->
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="14dp"
-            android:orientation="horizontal">
-
-            <com.google.android.material.button.MaterialButton
-                android:id="@+id/btnDebriefShareText"
-                style="@style/Widget.Material3.Button.OutlinedButton"
-                android:layout_width="0dp"
-                android:layout_height="48dp"
-                android:layout_marginEnd="8dp"
-                android:layout_weight="1"
-                android:ellipsize="end"
-                android:maxLines="1"
-                android:minWidth="0dp"
-                android:paddingHorizontal="8dp"
-                android:text="Bagikan Teks"
-                android:textAllCaps="false"
-                android:textColor="@color/text_primary"
-                android:textStyle="bold"
-                app:autoSizeMaxTextSize="13sp"
-                app:autoSizeMinTextSize="10sp"
-                app:autoSizeTextType="uniform"
-                app:backgroundTint="@color/surface_subtle"
-                app:cornerRadius="12dp"
-                app:strokeColor="@color/stroke_subtle" />
-
-            <com.google.android.material.button.MaterialButton
-                android:id="@+id/btnDebriefShareImage"
-                android:layout_width="0dp"
-                android:layout_height="48dp"
-                android:layout_weight="1.2"
-                android:ellipsize="end"
-                android:maxLines="1"
-                android:minWidth="0dp"
-                android:paddingHorizontal="8dp"
-                android:text="Bagikan Kartu (PNG)"
-                android:textAllCaps="false"
-                android:textColor="@color/on_primary_btn"
-                android:textStyle="bold"
-                app:autoSizeMaxTextSize="13sp"
-                app:autoSizeMinTextSize="10sp"
-                app:autoSizeTextType="uniform"
-                app:backgroundTint="@color/primary"
-                app:cornerRadius="12dp"
-                app:icon="@drawable/ic_share"
-                app:iconGravity="textStart"
-                app:iconPadding="5dp"
-                app:iconSize="16dp"
-                app:iconTint="@color/on_primary_btn" />
         </LinearLayout>
+    </androidx.core.widget.NestedScrollView>
+
+    <!-- Sticky Footer (Screen 18): Bagikan PNG + Bagikan Teks WhatsApp -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:background="@color/surface_card"
+        android:elevation="8dp"
+        android:orientation="vertical"
+        android:paddingHorizontal="20dp"
+        android:paddingTop="10dp"
+        android:paddingBottom="22dp">
+
+        <View
+            android:layout_width="match_parent"
+            android:layout_height="1dp"
+            android:layout_marginBottom="10dp"
+            android:background="@color/stroke_subtle" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnDebriefShareImage"
+            android:layout_width="match_parent"
+            android:layout_height="48dp"
+            android:insetTop="0dp"
+            android:insetBottom="0dp"
+            android:text="Bagikan ke Story (PNG)"
+            android:textAllCaps="false"
+            android:textColor="@color/on_primary_btn"
+            android:textSize="14sp"
+            android:textStyle="bold"
+            app:backgroundTint="@color/primary"
+            app:cornerRadius="14dp"
+            app:icon="@drawable/ic_share"
+            app:iconGravity="textStart"
+            app:iconPadding="8dp"
+            app:iconSize="17dp"
+            app:iconTint="@color/on_primary_btn" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnDebriefShareText"
+            style="@style/Widget.Material3.Button.OutlinedButton"
+            android:layout_width="match_parent"
+            android:layout_height="42dp"
+            android:layout_marginTop="8dp"
+            android:insetTop="0dp"
+            android:insetBottom="0dp"
+            android:text="Bagikan Teks WhatsApp"
+            android:textAllCaps="false"
+            android:textColor="@color/text_primary"
+            android:textSize="13sp"
+            android:textStyle="bold"
+            app:backgroundTint="@color/surface_card"
+            app:cornerRadius="14dp"
+            app:strokeColor="@color/stroke_subtle" />
     </LinearLayout>
-</androidx.core.widget.NestedScrollView>
+</LinearLayout>

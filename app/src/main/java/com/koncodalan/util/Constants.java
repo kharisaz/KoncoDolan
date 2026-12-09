@@ -4,9 +4,12 @@ public final class Constants {
 
     private Constants() {}
 
-    // URL layanan peta publik
-    public static final String OSRM_BASE_URL = "https://router.project-osrm.org/";
-    public static final String NOMINATIM_BASE_URL = "https://nominatim.openstreetmap.org/";
+    // URL layanan peta & routing (dapat dioverride di gradle.properties via BuildConfig)
+    public static final String OSRM_BASE_URL = com.koncodalan.BuildConfig.OSRM_BASE_URL;
+    public static final String NOMINATIM_BASE_URL = com.koncodalan.BuildConfig.NOMINATIM_BASE_URL;
+    public static final String OVERPASS_BASE_URL = com.koncodalan.BuildConfig.OVERPASS_BASE_URL;
+    public static final String PHOTON_BASE_URL = com.koncodalan.BuildConfig.PHOTON_BASE_URL;
+    public static final String OSM_TILE_URL = com.koncodalan.BuildConfig.OSM_TILE_URL;
     public static final String NOMINATIM_USER_AGENT = "KoncoDalanApp/2.0 (https://koncodalan.app)";
 
     // Deep link & App link

@@ -60,12 +60,45 @@ public class CrashDetectorTest {
     }
 
     @Test
-    public void falseAlarmCalibration_raisesThresholdUpToCap() {
+    public void falseAlarmCalibration_raisesThresholdUpToCapAndCanReset() {
         CrashDetector detector = new CrashDetector((g, rot) -> {});
         detector.applyFalseAlarmCalibration(2);
         assertEquals(3.4f, detector.getGForceThreshold(), 0.01f);
 
         detector.applyFalseAlarmCalibration(10);
         assertTrue(detector.getGForceThreshold() <= 3.81f);
+
+        detector.applyFalseAlarmCalibration(0);
+        assertEquals(CrashDetector.DEFAULT_G_FORCE_THRESHOLD, detector.getGForceThreshold(), 0.01f);
+    }
+
+    @Test
+    public void deceleratingVehicularSpeed_keepsSpeedGateFreshUntilImpact() {
+        AtomicInteger crashes = new AtomicInteger();
+        CrashDetector detector = new CrashDetector((g, rot) -> crashes.incrementAndGet());
+
+        // Melaju 45 km/j lalu melambat ke 25 km/j dan 20 km/j sebelum benturan di t=22s
+        detector.updateCurrentSpeedAt(45f, 10_000L);
+        detector.updateCurrentSpeedAt(25f, 16_000L);
+        detector.updateCurrentSpeedAt(20f, 20_000L);
+        detector.updateCurrentSpeedAt(0f, 22_000L); // berhenti mendadak saat benturan
+
+        detector.evaluateAccelerometer(35f, 15f, 0f, 22_200L, true);
+        detector.evaluateGyroscope(3.0f, 1.5f, 0.5f, 22_500L);
+
+        assertEquals("Decelerating rider still within speed window must trigger crash", 1, crashes.get());
+    }
+
+    @Test
+    public void gyroBeforeImpact_triggersCrashForMotorcycleSlide() {
+        AtomicInteger crashes = new AtomicInteger();
+        CrashDetector detector = new CrashDetector((g, rot) -> crashes.incrementAndGet());
+
+        detector.updateCurrentSpeedAt(38f, 10_000L);
+        // Motor miring/tergelincir (gyro) 300ms sebelum menghantam aspal (accel)
+        detector.evaluateGyroscope(3.2f, 1.2f, 0.4f, 11_000L);
+        detector.evaluateAccelerometer(36f, 10f, 0f, 11_300L, true);
+
+        assertEquals("Rotation followed by high-G impact must trigger crash", 1, crashes.get());
     }
 }

@@ -17,4 +17,5 @@ backend-ai/.env
 backend-ai/__pycache__/
 backend-ai/venv/
 backend-ai/node_modules/
+firebase-functions/node_modules/
 app/google-services.json

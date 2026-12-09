@@ -14,7 +14,6 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.core.content.FileProvider;
 import com.google.android.material.bottomsheet.BottomSheetDialogFragment;
-import com.google.android.material.progressindicator.LinearProgressIndicator;
 import com.google.firebase.auth.FirebaseAuth;
 import com.google.firebase.auth.FirebaseUser;
 import com.google.gson.JsonObject;
@@ -27,10 +26,13 @@ import com.koncodalan.util.TripDebriefCalculator;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.text.SimpleDateFormat;
+import java.util.ArrayList;
 import java.util.Date;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import org.osmdroid.util.GeoPoint;
 import retrofit2.Call;
 import retrofit2.Callback;
 import retrofit2.Response;
@@ -42,6 +44,7 @@ import retrofit2.Response;
 public class TripDebriefBottomSheet extends BottomSheetDialogFragment {
 
     private TripHistoryEntity trip;
+    private final List<GeoPoint> routePoints = new ArrayList<>();
     private TripDebriefCalculator.Scores scores;
     private String latestShareText = "";
 
@@ -49,13 +52,15 @@ public class TripDebriefBottomSheet extends BottomSheetDialogFragment {
     private View cardShareable;
     private TextView tvVerdict;
     private TextView tvSummary;
-    private TextView tvNotePace;
-    private TextView tvNoteCohesion;
-    private TextView tvNoteSafety;
     private TextView tvRoleTip;
 
     public void setTrip(TripHistoryEntity trip) {
         this.trip = trip;
+    }
+
+    public void setRoutePoints(@Nullable List<GeoPoint> points) {
+        routePoints.clear();
+        if (points != null) routePoints.addAll(points);
     }
 
     @Nullable
@@ -74,44 +79,66 @@ public class TripDebriefBottomSheet extends BottomSheetDialogFragment {
         cardShareable = view.findViewById(R.id.cardShareableRide);
         tvVerdict = view.findViewById(R.id.tvDebriefVerdict);
         tvSummary = view.findViewById(R.id.tvDebriefSummary);
-        tvNotePace = view.findViewById(R.id.tvNotePace);
-        tvNoteCohesion = view.findViewById(R.id.tvNoteCohesion);
-        tvNoteSafety = view.findViewById(R.id.tvNoteSafety);
         tvRoleTip = view.findViewById(R.id.tvDebriefRoleTip);
 
         scores = TripDebriefCalculator.computeScores(trip);
 
-        // Bind data lokal instan (0 ms)
+        // Bind data lokal instan (0 ms — Screen 18)
         String dest = trip.destinationName != null ? trip.destinationName : "Tujuan Konvoi";
-        String dateStr = new SimpleDateFormat("dd MMM yyyy • HH:mm", Locale.getDefault())
+        String dateStr = new SimpleDateFormat("EEEE, d MMM yyyy", new Locale("id", "ID"))
                 .format(new Date(trip.timestamp > 0 ? trip.timestamp : System.currentTimeMillis()));
         String veh = "MOBIL".equalsIgnoreCase(trip.vehicleType) ? "Mobil" : "Motor";
-        ((TextView) view.findViewById(R.id.tvDebriefDest)).setText(dest);
+        String roleLabel = "HOST".equalsIgnoreCase(trip.role) ? "Host" : "Anggota";
+        ((TextView) view.findViewById(R.id.tvDebriefDest)).setText(dest.toUpperCase(Locale.getDefault()));
         ((TextView) view.findViewById(R.id.tvDebriefMeta)).setText(
-                dateStr + " • " + Math.max(1, trip.memberCount) + " " + veh);
+                dateStr + " · " + Math.max(1, trip.memberCount) + " " + veh + " · " + roleLabel);
         ((TextView) view.findViewById(R.id.tvDebriefDist)).setText(
                 String.format(Locale.getDefault(), "%.1f km", trip.totalDistanceKm));
-        ((TextView) view.findViewById(R.id.tvDebriefDur)).setText(
-                Math.max(1L, trip.durationMinutes) + " mnt");
+        long mins = Math.max(1L, trip.durationMinutes);
+        String durLabel = mins >= 60L
+                ? ((mins / 60L) + "j " + (mins % 60L) + "m")
+                : (mins + " mnt");
+        ((TextView) view.findViewById(R.id.tvDebriefDur)).setText(durLabel);
         ((TextView) view.findViewById(R.id.tvDebriefAvg)).setText(
                 Math.round(trip.avgSpeedKmh) + " km/j");
         ((TextView) view.findViewById(R.id.tvDebriefMax)).setText(
-                Math.round(trip.maxSpeedKmh) + " km/j");
+                "Maks " + Math.round(trip.maxSpeedKmh) + " km/j");
 
-        ((TextView) view.findViewById(R.id.tvScorePace)).setText(scores.paceScore + "/100");
-        ((LinearProgressIndicator) view.findViewById(R.id.pbScorePace)).setProgress(scores.paceScore);
-        ((TextView) view.findViewById(R.id.tvScoreCohesion)).setText(scores.cohesionScore + "/100");
-        ((LinearProgressIndicator) view.findViewById(R.id.pbScoreCohesion)).setProgress(scores.cohesionScore);
-        ((TextView) view.findViewById(R.id.tvScoreSafety)).setText(scores.safetyScore + "/100");
-        ((LinearProgressIndicator) view.findViewById(R.id.pbScoreSafety)).setProgress(scores.safetyScore);
+        RouteTraceView traceView = view.findViewById(R.id.routeTraceView);
+        if (traceView != null) {
+            traceView.setRoutePoints(routePoints);
+        }
 
-        // Timeline mini perjalanan
-        String stops = (trip.transitSummary != null && !trip.transitSummary.isEmpty())
-                ? trip.transitSummary : "Langsung tanpa singgah";
-        String hazNote = trip.hazardCount > 0 ? (" → " + trip.hazardCount + " Info Hambatan") : "";
-        String sosNote = trip.sosCount > 0 ? (" → " + trip.sosCount + " SOS") : "";
-        ((TextView) view.findViewById(R.id.tvDebriefTimeline)).setText(
-                "Alur: Berangkat → Singgah: " + stops + hazNote + sosNote + " → Tiba di " + dest);
+        // 3 Fakta Perjalanan Nyata + Kotak Status SOS (Screen 18)
+        TextView tvSosChip = view.findViewById(R.id.tvDebriefSosChip);
+        TextView tvHazardChip = view.findViewById(R.id.tvDebriefHazardChip);
+        TextView tvStopsChip = view.findViewById(R.id.tvDebriefStopsChip);
+        if (tvSosChip != null) {
+            tvSosChip.setText(trip.sosCount > 0 ? (trip.sosCount + " SOS") : "0 SOS");
+        }
+        if (tvVerdict != null) {
+            tvVerdict.setText(trip.sosCount == 0 ? "AMAN" : "DARURAT");
+        }
+        if (tvHazardChip != null) {
+            tvHazardChip.setText(trip.hazardCount + " Hambatan");
+        }
+        boolean hasStops = trip.transitSummary != null && !trip.transitSummary.trim().isEmpty();
+        if (tvStopsChip != null) {
+            if (hasStops) {
+                int stopCount = trip.transitSummary.split(",").length;
+                tvStopsChip.setText(stopCount + " Singgah");
+            } else {
+                tvStopsChip.setText("Langsung");
+            }
+        }
+
+        // Timeline mini perjalanan di kiri bawah peta jejak rute
+        String timeEnd = new SimpleDateFormat("HH.mm", Locale.getDefault())
+                .format(new Date(trip.timestamp > 0 ? trip.timestamp : System.currentTimeMillis()));
+        String timeline = hasStops
+                ? ("Berangkat → " + trip.transitSummary + " → " + timeEnd + " " + dest)
+                : ("Berangkat → Langsung → " + timeEnd + " " + dest);
+        ((TextView) view.findViewById(R.id.tvDebriefTimeline)).setText(timeline);
 
         view.findViewById(R.id.btnDebriefShareText).setOnClickListener(v -> shareText());
         view.findViewById(R.id.btnDebriefShareImage).setOnClickListener(v -> shareCardAsPng());
@@ -183,13 +210,16 @@ public class TripDebriefBottomSheet extends BottomSheetDialogFragment {
     private void bindDebriefJson(JsonObject data) {
         if (!isAdded()) return;
         pbLoading.setVisibility(View.GONE);
-        tvVerdict.setText(str(data, "verdict", "Perjalanan Selesai"));
-        tvSummary.setText(str(data, "summary", ""));
-        tvNotePace.setText(str(data, "pace_note", ""));
-        tvNoteCohesion.setText(str(data, "cohesion_note", ""));
-        tvNoteSafety.setText(str(data, "safety_note", ""));
-        tvRoleTip.setText("Tips Peran: " + str(data, "role_tip", ""));
-        latestShareText = str(data, "share_text", tvSummary.getText().toString());
+        String summary = str(data, "summary", "");
+        tvSummary.setText(summary.isEmpty() ? "Perjalanan konvoi tercatat aman." : ("\"" + summary + "\""));
+        String tip = str(data, "role_tip", "");
+        if (!tip.isEmpty()) {
+            tvRoleTip.setVisibility(View.VISIBLE);
+            tvRoleTip.setText("Tips Peran: " + tip);
+        } else {
+            tvRoleTip.setVisibility(View.GONE);
+        }
+        latestShareText = str(data, "share_text", summary);
     }
 
     private void persistDebriefToRoom(JsonObject data) {

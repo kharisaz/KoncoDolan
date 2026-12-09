@@ -66,13 +66,32 @@ public class PlaceListBottomSheet extends BottomSheetDialogFragment {
         @Override
         public void onBindViewHolder(@NonNull Holder h, int position) {
             PlaceResult p = places.get(position);
+            android.content.Context ctx = h.itemView.getContext();
+            boolean isNearest = (position == 0);
             h.tvName.setText(p.getName());
-            h.tvNearest.setVisibility(position == 0 ? View.VISIBLE : View.GONE);
+            h.tvNearest.setVisibility(isNearest ? View.VISIBLE : View.GONE);
+            if (h.tvNumber != null) h.tvNumber.setText(String.valueOf(position + 1));
+            if (h.tvDistance != null) {
+                h.tvDistance.setText(RoomCodeUtil.formatDistance(p.getDistanceMeters()));
+                h.tvDistance.setTextColor(androidx.core.content.ContextCompat.getColor(ctx,
+                        isNearest ? R.color.primary : R.color.text_secondary));
+            }
+            if (h.cardRow != null) {
+                h.cardRow.setCardBackgroundColor(androidx.core.content.ContextCompat.getColor(ctx,
+                        isNearest ? R.color.primary_container : R.color.surface_card));
+                h.cardRow.setStrokeColor(androidx.core.content.ContextCompat.getColor(ctx,
+                        isNearest ? R.color.primary : R.color.stroke_subtle));
+            }
+            if (h.cardIndex != null && h.tvNumber != null) {
+                h.cardIndex.setCardBackgroundColor(androidx.core.content.ContextCompat.getColor(ctx,
+                        isNearest ? R.color.primary : R.color.accent_container));
+                h.tvNumber.setTextColor(androidx.core.content.ContextCompat.getColor(ctx,
+                        isNearest ? R.color.on_primary_btn : R.color.accent));
+            }
 
             int estMin = Math.max(1, Math.round((p.getDistanceMeters() / 1000f) / 30f * 60f));
             StringBuilder meta = new StringBuilder();
-            meta.append(RoomCodeUtil.formatDistance(p.getDistanceMeters()))
-                    .append(" • ±").append(estMin).append(" mnt");
+            meta.append("±").append(estMin).append(" mnt");
             if (!p.getOpeningHours().isEmpty()) {
                 meta.append(" • ").append(p.getOpeningHours());
             }
@@ -101,15 +120,20 @@ public class PlaceListBottomSheet extends BottomSheetDialogFragment {
         }
 
         class Holder extends RecyclerView.ViewHolder {
-            TextView tvName, tvNearest, tvMeta, tvAddress, tvFacilities;
+            com.google.android.material.card.MaterialCardView cardRow, cardIndex;
+            TextView tvNumber, tvName, tvNearest, tvMeta, tvAddress, tvFacilities, tvDistance;
 
             Holder(@NonNull View v) {
                 super(v);
+                cardRow = v.findViewById(R.id.cardPlaceRow);
+                cardIndex = v.findViewById(R.id.cardPlaceRowIndex);
+                tvNumber = v.findViewById(R.id.tvPlaceRowNumber);
                 tvName = v.findViewById(R.id.tvPlaceRowName);
                 tvNearest = v.findViewById(R.id.tvPlaceRowNearestBadge);
                 tvMeta = v.findViewById(R.id.tvPlaceRowMeta);
                 tvAddress = v.findViewById(R.id.tvPlaceRowAddress);
                 tvFacilities = v.findViewById(R.id.tvPlaceRowFacilities);
+                tvDistance = v.findViewById(R.id.tvPlaceRowDistance);
             }
         }
     }

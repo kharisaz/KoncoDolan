@@ -1,5 +1,8 @@
 package com.koncodalan.model;
 
+import androidx.annotation.Keep;
+
+@Keep
 public class TransitPoint {
     private String id;
     private String name;

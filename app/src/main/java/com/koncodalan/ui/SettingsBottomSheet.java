@@ -17,6 +17,8 @@ import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.google.android.material.materialswitch.MaterialSwitch;
 import com.koncodalan.R;
 import com.koncodalan.data.local.PreferencesManager;
+import com.koncodalan.map.OsmMapHelper;
+import java.util.Locale;
 
 /**
  * Halaman Pengaturan Aplikasi terpisah dari Profil Akun.
@@ -28,6 +30,7 @@ public class SettingsBottomSheet extends BottomSheetDialogFragment {
         void onSeparationThresholdChanged(float meters);
         void onMapThemeModeChanged(int themeMode);
         void onLaunchSimulationLab();
+        default void onCrashCalibrationReset() {}
     }
 
     private SettingsListener listener;
@@ -50,6 +53,18 @@ public class SettingsBottomSheet extends BottomSheetDialogFragment {
         refreshEmergencyLabel(prefs, tvEmergency);
         view.findViewById(R.id.cardEmergencyContact).setOnClickListener(v ->
                 showEditEmergencyDialog(prefs, tvEmergency));
+
+        // 1b. Kalibrasi Sensor Benturan (dapat direset ke sensitivitas bawaan)
+        TextView tvCrashCalib = view.findViewById(R.id.tvCrashCalibrationStatus);
+        View btnResetCrash = view.findViewById(R.id.btnResetCrashCalibration);
+        refreshCrashCalibrationUi(prefs, tvCrashCalib, btnResetCrash);
+        btnResetCrash.setOnClickListener(v -> {
+            prefs.resetFalseAlarmCalibration();
+            refreshCrashCalibrationUi(prefs, tvCrashCalib, btnResetCrash);
+            if (listener != null) listener.onCrashCalibrationReset();
+            Toast.makeText(getContext(), "Sensitivitas sensor benturan dikembalikan ke bawaan (3.0G)",
+                    Toast.LENGTH_SHORT).show();
+        });
 
         // 2. Batas Jarak Terpisah
         MaterialButtonToggleGroup toggleSep = view.findViewById(R.id.toggleSeparationDistance);
@@ -82,15 +97,33 @@ public class SettingsBottomSheet extends BottomSheetDialogFragment {
             if (listener != null) listener.onMapThemeModeChanged(next);
         });
 
-        // 4. Mode Fokus Berkendara Otomatis
+        // 4. Mode Fokus Berkendara Otomatis & Pre-cache Peta Offline
         MaterialSwitch switchDrive = view.findViewById(R.id.switchAutoDrivingMode);
         switchDrive.setChecked(prefs.isAutoDrivingModeEnabled());
         switchDrive.setOnCheckedChangeListener((btn, checked) -> prefs.setAutoDrivingModeEnabled(checked));
 
-        // 5. Privasi: Hapus Cache Lokasi
+        MaterialSwitch switchOfflineCache = view.findViewById(R.id.switchAutoOfflineMapCache);
+        switchOfflineCache.setChecked(prefs.isAutoOfflineMapCacheEnabled());
+        switchOfflineCache.setOnCheckedChangeListener((btn, checked) -> prefs.setAutoOfflineMapCacheEnabled(checked));
+
+        // 5. Privasi: Hapus Cache Lokasi & Cache Peta Offline
         view.findViewById(R.id.btnClearLocationCache).setOnClickListener(v -> {
             prefs.clearCachedLocation();
             Toast.makeText(getContext(), "Cache lokasi terakhir telah dihapus", Toast.LENGTH_SHORT).show();
+        });
+
+        com.google.android.material.button.MaterialButton btnClearMap = view.findViewById(R.id.btnClearOfflineMapCache);
+        double cacheMb = OsmMapHelper.getOfflineTileCacheSizeMb(requireContext());
+        btnClearMap.setText(String.format(Locale.getDefault(),
+                "%s (%.1f MB)", getString(R.string.settings_clear_map_cache), cacheMb));
+        btnClearMap.setOnClickListener(v -> {
+            long freedBytes = OsmMapHelper.clearOfflineTileCache(requireContext());
+            double freedMb = freedBytes / (1024.0 * 1024.0);
+            btnClearMap.setText(String.format(Locale.getDefault(),
+                    "%s (0.0 MB)", getString(R.string.settings_clear_map_cache)));
+            Toast.makeText(getContext(),
+                    String.format(Locale.getDefault(), "Cache peta dibersihkan (%.1f MB)", freedMb),
+                    Toast.LENGTH_SHORT).show();
         });
 
         // 6. Lab Simulasi Offline (terpisah di bagian bawah Pengaturan)
@@ -100,6 +133,21 @@ public class SettingsBottomSheet extends BottomSheetDialogFragment {
         });
 
         return view;
+    }
+
+    private void refreshCrashCalibrationUi(PreferencesManager prefs, TextView tv, View btnReset) {
+        int count = prefs.getFalseAlarmCount();
+        float bump = Math.min(0.8f, Math.max(0, count) * 0.2f);
+        float threshold = 3.0f + bump;
+        if (count <= 0) {
+            tv.setText(String.format(java.util.Locale.getDefault(),
+                    "Ambang bawaan (%.1fG) — optimal", threshold));
+            btnReset.setVisibility(View.GONE);
+        } else {
+            tv.setText(String.format(java.util.Locale.getDefault(),
+                    "Disesuaikan ke %.1fG (%d laporan alarm palsu)", threshold, count));
+            btnReset.setVisibility(View.VISIBLE);
+        }
     }
 
     private void refreshEmergencyLabel(PreferencesManager prefs, TextView tv) {

@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { generateKeyPair, SignJWT } from "jose";
 import {
   createApp,
   createAuthMiddleware,
@@ -9,6 +10,7 @@ import {
   isValidCoord,
   parseGeminiResponse,
   sanitizeInput,
+  verifyFirebaseIdToken,
 } from "./index.js";
 
 async function startTestServer(app) {
@@ -199,6 +201,115 @@ test("Convoy Briefing & Trip Debrief endpoints work with weather grounding and f
     assert.equal(debrief.verdict, "Formasi Solid & Aman");
     assert.ok(debrief.share_text.includes("Alun-Alun Batu"));
     assert.ok(debrief.role_tip.includes("Road Captain"));
+  } finally {
+    await new Promise((r) => server.close(r));
+  }
+});
+
+test("find-transit returns 404 when no real POI found (never fabricates fake coords)", async () => {
+  const testApp = createApp({
+    authMiddleware: createAuthMiddleware({ requireAuth: false }),
+    rateLimiter: createRateLimiter({ maxRequests: 10, windowMs: 60_000 }),
+    queryOverpassNearest: async () => null,
+  });
+  const { server, baseUrl } = await startTestServer(testApp);
+  try {
+    const res = await fetch(`${baseUrl}/find-transit`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ category: "SPBU", lat: -7.28, lng: 112.79 }),
+    });
+    assert.equal(res.status, 404);
+    const data = await res.json();
+    assert.equal(data.action_type, "NONE");
+    assert.equal(data.suggested_lat, 0);
+  } finally {
+    await new Promise((r) => server.close(r));
+  }
+});
+
+test("verifyFirebaseIdToken validates RS256 signature, claims, and rejects invalid/expired tokens", async () => {
+  const { publicKey, privateKey } = await generateKeyPair("RS256");
+  const { privateKey: otherPrivateKey } = await generateKeyPair("RS256");
+  const projectId = "koncodalan-test";
+  const keyResolver = async () => publicKey;
+
+  const validToken = await new SignJWT({
+    email: "rider@koncodalan.app",
+    auth_time: Math.floor(Date.now() / 1000) - 10,
+  })
+    .setProtectedHeader({ alg: "RS256", kid: "test-kid" })
+    .setIssuer(`https://securetoken.google.com/${projectId}`)
+    .setAudience(projectId)
+    .setSubject("uid-rider-1")
+    .setIssuedAt()
+    .setExpirationTime("5m")
+    .sign(privateKey);
+
+  const decoded = await verifyFirebaseIdToken(validToken, projectId, { keyResolver });
+  assert.equal(decoded.uid, "uid-rider-1");
+  assert.equal(decoded.email, "rider@koncodalan.app");
+
+  // Wrong audience -> rejected
+  await assert.rejects(() => verifyFirebaseIdToken(validToken, "other-project", { keyResolver }));
+
+  // Wrong signing key -> rejected
+  const forgedToken = await new SignJWT({ email: "evil@test.com" })
+    .setProtectedHeader({ alg: "RS256", kid: "test-kid" })
+    .setIssuer(`https://securetoken.google.com/${projectId}`)
+    .setAudience(projectId)
+    .setSubject("uid-evil")
+    .setIssuedAt()
+    .setExpirationTime("5m")
+    .sign(otherPrivateKey);
+  await assert.rejects(() => verifyFirebaseIdToken(forgedToken, projectId, { keyResolver }));
+
+  // Expired token -> rejected
+  const expiredToken = await new SignJWT({})
+    .setProtectedHeader({ alg: "RS256", kid: "test-kid" })
+    .setIssuer(`https://securetoken.google.com/${projectId}`)
+    .setAudience(projectId)
+    .setSubject("uid-rider-1")
+    .setIssuedAt(Math.floor(Date.now() / 1000) - 3600)
+    .setExpirationTime(Math.floor(Date.now() / 1000) - 120)
+    .sign(privateKey);
+  await assert.rejects(() => verifyFirebaseIdToken(expiredToken, projectId, { keyResolver }));
+});
+
+test("createRateLimiter supports custom store and emits standard rate limit headers", async () => {
+  let hits = 0;
+  const customStore = {
+    async consume(_key, windowMs, maxRequests) {
+      hits += 1;
+      return {
+        allowed: hits <= maxRequests,
+        remaining: Math.max(0, maxRequests - hits),
+        resetAtMs: Date.now() + windowMs,
+      };
+    },
+  };
+  const testApp = createApp({
+    authMiddleware: createAuthMiddleware({ requireAuth: false }),
+    rateLimiter: createRateLimiter({ maxRequests: 1, windowMs: 60_000, store: customStore }),
+    queryOverpassNearest: async () => null,
+  });
+  const { server, baseUrl } = await startTestServer(testApp);
+  try {
+    const first = await fetch(`${baseUrl}/find-transit`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ category: "SPBU", lat: -7.28, lng: 112.79 }),
+    });
+    assert.equal(first.headers.get("x-ratelimit-limit"), "1");
+    assert.equal(first.headers.get("x-ratelimit-remaining"), "0");
+
+    const second = await fetch(`${baseUrl}/find-transit`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ category: "SPBU", lat: -7.28, lng: 112.79 }),
+    });
+    assert.equal(second.status, 429);
+    assert.ok(second.headers.get("retry-after"));
   } finally {
     await new Promise((r) => server.close(r));
   }

@@ -30,6 +30,12 @@ public class ConvoyBriefingBottomSheet extends BottomSheetDialogFragment {
 
     private BriefingActionListener listener;
     private boolean isHost = true;
+    private String roomCodeMeta = "";
+    private String destNameMeta = "";
+    private String vehicleTypeMeta = "MOTOR";
+    private int memberCountMeta = 1;
+    private double distanceKmMeta = 0.0;
+    private double durationMinMeta = 0.0;
     private JsonObject pendingData;
 
     private View pbLoading;
@@ -49,6 +55,16 @@ public class ConvoyBriefingBottomSheet extends BottomSheetDialogFragment {
     public void setConfig(boolean isHost, BriefingActionListener listener) {
         this.isHost = isHost;
         this.listener = listener;
+    }
+
+    public void setTripMeta(String roomCode, String destName, String vehicleType,
+                            int memberCount, double distanceKm, double durationMin) {
+        this.roomCodeMeta = roomCode != null ? roomCode : "";
+        this.destNameMeta = destName != null ? destName : "";
+        this.vehicleTypeMeta = vehicleType != null ? vehicleType : "MOTOR";
+        this.memberCountMeta = Math.max(1, memberCount);
+        this.distanceKmMeta = Math.max(0.0, distanceKm);
+        this.durationMinMeta = Math.max(0.0, durationMin);
     }
 
     public void bindBriefing(JsonObject data) {
@@ -75,6 +91,28 @@ public class ConvoyBriefingBottomSheet extends BottomSheetDialogFragment {
         tvRest = view.findViewById(R.id.tvBriefingRest);
         btnApplyGap = view.findViewById(R.id.btnBriefingApplyGap);
         checklistBox = view.findViewById(R.id.layoutBriefingChecklist);
+
+        TextView tvSub = view.findViewById(R.id.tvBriefingSubtitle);
+        if (tvSub != null && (!roomCodeMeta.isEmpty() || !destNameMeta.isEmpty())) {
+            tvSub.setText("Room " + roomCodeMeta + " • " + destNameMeta);
+        }
+        TextView tvDist = view.findViewById(R.id.tvBriefingDistMetric);
+        if (tvDist != null) {
+            tvDist.setText(String.format(java.util.Locale.getDefault(), "%.1f km", distanceKmMeta));
+        }
+        TextView tvEta = view.findViewById(R.id.tvBriefingEtaMetric);
+        TextView tvEtaLbl = view.findViewById(R.id.tvBriefingEtaLabel);
+        if (tvEta != null) {
+            long mins = Math.max(1L, Math.round(durationMinMeta));
+            tvEta.setText(mins >= 60 ? (mins / 60 + "j " + (mins % 60) + "m") : (mins + " mnt"));
+        }
+        if (tvEtaLbl != null) {
+            tvEtaLbl.setText("MOBIL".equalsIgnoreCase(vehicleTypeMeta) ? "Est. Mobil" : "Est. Motor");
+        }
+        TextView tvMembers = view.findViewById(R.id.tvBriefingMembersMetric);
+        if (tvMembers != null) {
+            tvMembers.setText(memberCountMeta + " orang");
+        }
 
         btnApplyGap.setVisibility(isHost ? View.VISIBLE : View.GONE);
         btnApplyGap.setOnClickListener(v -> {

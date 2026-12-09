@@ -35,6 +35,10 @@ public class QuickMessageBottomSheet extends BottomSheetDialogFragment {
                 send("Usul istirahat sebentar di titik singgah terdekat."));
         view.findViewById(R.id.cardQuickGo).setOnClickListener(v ->
                 send("Posisi aman, rombongan siap lanjut jalan!"));
+        view.findViewById(R.id.cardQuickPullOver).setOnClickListener(v ->
+                send("Saya menepi dulu, ada kendala kendaraan."));
+        view.findViewById(R.id.cardQuickRaincoat).setOnClickListener(v ->
+                send("Berhenti sebentar, mau pakai jas hujan."));
         return view;
     }
 

@@ -23,7 +23,7 @@ public class CrashDetector implements SensorEventListener {
     public static final float GYRO_CONFIRM_THRESHOLD = 2.5f;
     public static final long IMPACT_WINDOW_MS = 1500L;
     public static final long COOLDOWN_MS = 15_000L;
-    public static final long RECENT_SPEED_WINDOW_MS = 10_000L;
+    public static final long RECENT_SPEED_WINDOW_MS = 15_000L;
 
     private final SensorManager sensorManager;
     private final Sensor accelerometer;
@@ -37,10 +37,11 @@ public class CrashDetector implements SensorEventListener {
 
     private long impactDetectedTime = 0L;
     private float peakGForce = 0f;
+    private long rotationDetectedTime = 0L;
+    private float peakGyroMag = 0f;
     private long lastTriggerTime = 0L;
 
-    private float recentPeakSpeedKmh = 0f;
-    private long recentPeakSpeedTimeMs = 0L;
+    private long lastVehicularSpeedTimeMs = 0L;
 
     public CrashDetector(Context context, CrashListener listener) {
         this.sensorManager = (SensorManager) context.getSystemService(Context.SENSOR_SERVICE);
@@ -70,7 +71,8 @@ public class CrashDetector implements SensorEventListener {
     }
 
     public void applyFalseAlarmCalibration(int falseAlarmCount) {
-        // Naikkan ambang secara halus (maks +0.8G) jika user sering melaporkan false alarm
+        // Naikkan ambang secara halus (maks +0.8G) jika user sering melaporkan false alarm;
+        // falseAlarmCount = 0 mereset kembali ke ambang bawaan.
         float bump = Math.min(0.8f, Math.max(0, falseAlarmCount) * 0.2f);
         this.gForceThreshold = DEFAULT_G_FORCE_THRESHOLD + bump;
         this.gForceNoGyroThreshold = DEFAULT_G_FORCE_NO_GYRO_THRESHOLD + bump;
@@ -85,17 +87,16 @@ public class CrashDetector implements SensorEventListener {
     }
 
     public void updateCurrentSpeedAt(float speedKmh, long nowMs) {
-        if (nowMs - recentPeakSpeedTimeMs > RECENT_SPEED_WINDOW_MS || speedKmh >= recentPeakSpeedKmh) {
-            recentPeakSpeedKmh = Math.max(0f, speedKmh);
-            recentPeakSpeedTimeMs = nowMs;
+        if (speedKmh >= minPriorSpeedKmh) {
+            lastVehicularSpeedTimeMs = nowMs;
         }
     }
 
     public boolean hasRecentVehicularSpeed(long nowMs) {
         if (!speedGateEnabled) return true;
-        if (recentPeakSpeedTimeMs <= 0L) return false;
-        return (nowMs - recentPeakSpeedTimeMs) <= RECENT_SPEED_WINDOW_MS
-                && recentPeakSpeedKmh >= minPriorSpeedKmh;
+        if (lastVehicularSpeedTimeMs <= 0L) return false;
+        long elapsed = nowMs - lastVehicularSpeedTimeMs;
+        return elapsed >= 0L && elapsed <= RECENT_SPEED_WINDOW_MS;
     }
 
     public void start() {
@@ -113,6 +114,7 @@ public class CrashDetector implements SensorEventListener {
             sensorManager.unregisterListener(this);
         }
         impactDetectedTime = 0L;
+        rotationDetectedTime = 0L;
     }
 
     @Override
@@ -135,21 +137,28 @@ public class CrashDetector implements SensorEventListener {
             impactDetectedTime = now;
             peakGForce = gForce;
             boolean cooldownElapsed = lastTriggerTime == 0L || (now - lastTriggerTime > COOLDOWN_MS);
+            boolean withinRotationWindow = rotationDetectedTime > 0L
+                    && (now - rotationDetectedTime) <= IMPACT_WINDOW_MS;
             if (!hasGyro && gForce > gForceNoGyroThreshold && cooldownElapsed) {
                 triggerCrash(now, peakGForce, 0f);
+            } else if (hasGyro && withinRotationWindow && cooldownElapsed) {
+                // Kasus motor miring/tergelincir (gyro) tepat sebelum menghantam aspal (accel)
+                triggerCrash(now, peakGForce, peakGyroMag);
             }
         }
     }
 
     public void evaluateGyroscope(float rx, float ry, float rz, long now) {
         float gyroMag = (float) Math.sqrt(rx * rx + ry * ry + rz * rz);
+        if (gyroMag <= GYRO_CONFIRM_THRESHOLD || !hasRecentVehicularSpeed(now)) {
+            return;
+        }
+        rotationDetectedTime = now;
+        peakGyroMag = gyroMag;
         boolean withinImpactWindow = impactDetectedTime > 0L
                 && (now - impactDetectedTime) <= IMPACT_WINDOW_MS;
         boolean cooldownElapsed = lastTriggerTime == 0L || (now - lastTriggerTime > COOLDOWN_MS);
-        if (withinImpactWindow
-                && gyroMag > GYRO_CONFIRM_THRESHOLD
-                && hasRecentVehicularSpeed(now)
-                && cooldownElapsed) {
+        if (withinImpactWindow && cooldownElapsed) {
             triggerCrash(now, peakGForce, gyroMag);
         }
     }
@@ -157,6 +166,7 @@ public class CrashDetector implements SensorEventListener {
     private void triggerCrash(long now, float gForce, float gyroMag) {
         lastTriggerTime = now;
         impactDetectedTime = 0L;
+        rotationDetectedTime = 0L;
         if (listener != null) {
             listener.onCrashDetected(gForce, gyroMag);
         }

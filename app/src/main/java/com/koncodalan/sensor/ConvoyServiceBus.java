@@ -13,12 +13,19 @@ public final class ConvoyServiceBus {
     public static class SosState {
         public final boolean countdownActive;
         public final boolean sosSent;
+        public final boolean sosDelivered;
         public final int remainingSeconds;
         public final String source; // CRASH atau MANUAL
 
         public SosState(boolean countdownActive, boolean sosSent, int remainingSeconds, String source) {
+            this(countdownActive, sosSent, false, remainingSeconds, source);
+        }
+
+        public SosState(boolean countdownActive, boolean sosSent, boolean sosDelivered,
+                        int remainingSeconds, String source) {
             this.countdownActive = countdownActive;
             this.sosSent = sosSent;
+            this.sosDelivered = sosDelivered;
             this.remainingSeconds = remainingSeconds;
             this.source = source;
         }
@@ -38,6 +45,20 @@ public final class ConvoyServiceBus {
             this.stationaryPowerSave = stationaryPowerSave;
         }
     }
+
+    public static class ActiveSession {
+        public final String roomCode;
+        public final boolean isHost;
+        public final boolean isSimulation;
+
+        public ActiveSession(String roomCode, boolean isHost, boolean isSimulation) {
+            this.roomCode = roomCode;
+            this.isHost = isHost;
+            this.isSimulation = isSimulation;
+        }
+    }
+
+    private static volatile ActiveSession activeSession = null;
 
     private static final MutableLiveData<SosState> sosState =
             new MutableLiveData<>(new SosState(false, false, 0, ""));
@@ -72,7 +93,16 @@ public final class ConvoyServiceBus {
         telemetry.postValue(data);
     }
 
+    public static void setActiveSession(ActiveSession session) {
+        activeSession = session;
+    }
+
+    public static ActiveSession getActiveSession() {
+        return activeSession;
+    }
+
     public static void reset() {
+        activeSession = null;
         sosState.postValue(new SosState(false, false, 0, ""));
         telemetry.postValue(new TripTelemetry(0.0, 0f, 0f, false));
     }

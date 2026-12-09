@@ -16,6 +16,7 @@
         android:layout_marginBottom="10dp"
         android:background="@drawable/bg_drag_handle" />
 
+    <!-- Segmented Switcher: Rombongan (N) | Singgah (Screen 11) -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
@@ -26,41 +27,174 @@
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
-            android:orientation="vertical">
+            android:background="@drawable/bg_seg_container"
+            android:orientation="horizontal"
+            android:padding="4dp">
 
             <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="Daftar Rombongan"
-                android:textColor="@color/text_primary"
-                android:textSize="19sp"
+                android:id="@+id/tabRosterMembers"
+                android:layout_width="0dp"
+                android:layout_height="38dp"
+                android:layout_weight="1"
+                android:background="@drawable/bg_seg_active"
+                android:clickable="true"
+                android:focusable="true"
+                android:gravity="center"
+                android:text="Rombongan (0)"
+                android:textColor="@color/primary"
+                android:textSize="12sp"
                 android:textStyle="bold" />
 
             <TextView
-                android:id="@+id/tvRosterSubtitle"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="2dp"
-                android:text="0 rider dalam rombongan"
+                android:id="@+id/tabRosterTransit"
+                android:layout_width="0dp"
+                android:layout_height="38dp"
+                android:layout_weight="1"
+                android:clickable="true"
+                android:focusable="true"
+                android:gravity="center"
+                android:text="Singgah"
                 android:textColor="@color/text_secondary"
-                android:textSize="13sp" />
+                android:textSize="12sp"
+                android:textStyle="bold" />
         </LinearLayout>
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/btnCloseRoster"
             style="@style/Widget.Material3.Button.IconButton"
-            android:layout_width="48dp"
-            android:layout_height="48dp"
+            android:layout_width="44dp"
+            android:layout_height="44dp"
+            android:layout_marginStart="6dp"
             android:contentDescription="@string/action_close"
             app:icon="@drawable/ic_close"
             app:iconTint="@color/text_secondary" />
     </LinearLayout>
 
+    <TextView
+        android:id="@+id/tvRosterSubtitle"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:text="0 rider dalam rombongan"
+        android:textColor="@color/text_secondary"
+        android:textSize="12sp" />
+
+    <!-- Kartu Persetujuan Usulan Singgah (Screen 11 — Tampil langsung jika ada Pending Transit) -->
+    <com.google.android.material.card.MaterialCardView
+        android:id="@+id/cardRosterPendingTransit"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="10dp"
+        android:visibility="gone"
+        app:cardBackgroundColor="@color/accent_container"
+        app:cardCornerRadius="16dp"
+        app:cardElevation="0dp"
+        app:strokeColor="@color/accent"
+        app:strokeWidth="1dp">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:padding="12dp">
+
+            <TextView
+                android:id="@+id/tvRosterPendingTitle"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="Usulan Singgah"
+                android:textColor="@color/on_accent_container"
+                android:textSize="13sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/tvRosterPendingSub"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="2dp"
+                android:textColor="@color/on_accent_container"
+                android:textSize="11sp" />
+
+            <LinearLayout
+                android:id="@+id/layoutRosterApprovalButtons"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:orientation="horizontal">
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnRosterApproveTransit"
+                    android:layout_width="0dp"
+                    android:layout_height="40dp"
+                    android:layout_marginEnd="8dp"
+                    android:layout_weight="1"
+                    android:insetTop="0dp"
+                    android:insetBottom="0dp"
+                    android:text="Setujui"
+                    android:textAllCaps="false"
+                    android:textColor="@color/on_primary_btn"
+                    android:textSize="12sp"
+                    android:textStyle="bold"
+                    app:backgroundTint="@color/primary"
+                    app:cornerRadius="12dp" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnRosterRejectTransit"
+                    style="@style/Widget.Material3.Button.OutlinedButton"
+                    android:layout_width="0dp"
+                    android:layout_height="40dp"
+                    android:layout_weight="1"
+                    android:insetTop="0dp"
+                    android:insetBottom="0dp"
+                    android:text="Tolak"
+                    android:textAllCaps="false"
+                    android:textColor="@color/text_primary"
+                    android:textSize="12sp"
+                    android:textStyle="bold"
+                    app:backgroundTint="@color/surface_card"
+                    app:cornerRadius="12dp"
+                    app:strokeColor="@color/stroke_subtle" />
+            </LinearLayout>
+        </LinearLayout>
+    </com.google.android.material.card.MaterialCardView>
+
     <androidx.recyclerview.widget.RecyclerView
         android:id="@+id/rvRiderRoster"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="12dp"
+        android:layout_marginTop="10dp"
         android:clipToPadding="false"
         android:nestedScrollingEnabled="true" />
+
+    <!-- Panel Ringkas Tab Singgah -->
+    <LinearLayout
+        android:id="@+id/layoutRosterTransitTab"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="10dp"
+        android:orientation="vertical"
+        android:visibility="gone">
+
+        <TextView
+            android:id="@+id/tvRosterActiveTransits"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:background="@drawable/bg_seg_container"
+            android:padding="12dp"
+            android:text="Belum ada titik singgah aktif."
+            android:textColor="@color/text_primary"
+            android:textSize="13sp" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnRosterOpenTransitPicker"
+            android:layout_width="match_parent"
+            android:layout_height="46dp"
+            android:layout_marginTop="10dp"
+            android:text="Ajukan / Cari Titik Singgah"
+            android:textAllCaps="false"
+            android:textColor="@color/on_primary_btn"
+            android:textStyle="bold"
+            app:backgroundTint="@color/primary"
+            app:cornerRadius="14dp" />
+    </LinearLayout>
 </LinearLayout>

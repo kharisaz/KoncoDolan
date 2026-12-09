@@ -1,7 +1,9 @@
 package com.koncodalan.model;
 
+import androidx.annotation.Keep;
 import com.google.gson.annotations.SerializedName;
 
+@Keep
 public class AiResponse {
     @SerializedName("reply_text")
     private String replyText;       // Teks balasan AI untuk dibacakan TTS

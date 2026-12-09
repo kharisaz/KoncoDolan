@@ -1,8 +1,11 @@
 package com.koncodalan.sensor;
 
+import com.koncodalan.data.remote.FirebaseRoomManager;
 import com.koncodalan.model.Member;
 import com.koncodalan.util.Constants;
 import com.koncodalan.util.RoomCodeUtil;
+import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -46,7 +49,7 @@ public class ConvoyMonitor {
     }
 
     public void evaluate(String hostUid, List<Member> members, MonitorListener listener) {
-        evaluateAt(hostUid, members, System.currentTimeMillis(), listener);
+        evaluateAt(hostUid, members, FirebaseRoomManager.currentServerTimeMs(), listener);
     }
 
     public void evaluateAt(String hostUid, List<Member> members, long now, MonitorListener listener) {
@@ -64,6 +67,33 @@ public class ConvoyMonitor {
         // Jika data GPS Host sendiri sudah basi (> 1 menit), jangan tandai semua anggota tertinggal
         if (isStaleMember(host, now)) return;
 
+        // Susun formasi aktif terurut dari Host ke belakang agar jarak diukur antar-anggota berurutan
+        // (mencegah false alarm pada rombongan panjang yang tetap utuh)
+        final Member finalHost = host;
+        List<Member> activeFormation = new ArrayList<>();
+        activeFormation.add(host);
+        for (Member m : members) {
+            if (m.getUid() == null || hostUid.equals(m.getUid())) continue;
+            if (Constants.STATUS_SOS.equals(m.getStatus())) continue;
+            if (!isStaleMember(m, now)) {
+                activeFormation.add(m);
+            }
+        }
+        activeFormation.sort(Comparator.comparingDouble(m ->
+                distanceMeters(finalHost.getLat(), finalHost.getLng(), m.getLat(), m.getLng())));
+
+        Map<String, Float> formationGapMap = new HashMap<>();
+        for (int i = 1; i < activeFormation.size(); i++) {
+            Member cur = activeFormation.get(i);
+            float minGapToAhead = Float.MAX_VALUE;
+            for (int j = 0; j < i; j++) {
+                Member ahead = activeFormation.get(j);
+                float d = distanceMeters(ahead.getLat(), ahead.getLng(), cur.getLat(), cur.getLng());
+                if (d < minGapToAhead) minGapToAhead = d;
+            }
+            formationGapMap.put(cur.getUid(), minGapToAhead);
+        }
+
         for (Member m : members) {
             if (m.getUid() == null || hostUid.equals(m.getUid())) continue;
             if (Constants.STATUS_SOS.equals(m.getStatus())) continue;
@@ -80,15 +110,17 @@ public class ConvoyMonitor {
                 signalLostAlerted.remove(m.getUid());
             }
 
-            // 1. Cek terpisah > separationThresholdMeters selama >= 30 detik
-            float distance = distanceMeters(host.getLat(), host.getLng(), m.getLat(), m.getLng());
-            if (distance > separationThresholdMeters) {
+            // 1. Cek celah formasi berurutan > separationThresholdMeters selama >= 30 detik
+            float gap = formationGapMap.containsKey(m.getUid())
+                    ? formationGapMap.get(m.getUid())
+                    : distanceMeters(host.getLat(), host.getLng(), m.getLat(), m.getLng());
+            if (gap > separationThresholdMeters) {
                 Long since = separatedSince.get(m.getUid());
                 if (since == null) {
                     separatedSince.put(m.getUid(), now);
                 } else if (now - since >= SEPARATION_DURATION_MS && canAlert(m.getUid() + "_sep", now)) {
                     boolean firstSuggestion = transitSuggestedForSeparation.add(m.getUid());
-                    listener.onMemberSeparated(m, distance, firstSuggestion);
+                    listener.onMemberSeparated(m, gap, firstSuggestion);
                 }
             } else {
                 separatedSince.remove(m.getUid());

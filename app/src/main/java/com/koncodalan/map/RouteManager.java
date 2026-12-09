@@ -8,6 +8,7 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.koncodalan.data.remote.RetrofitClient;
 import com.koncodalan.model.PlaceResult;
+import com.koncodalan.model.RouteStep;
 import com.koncodalan.util.Constants;
 import com.koncodalan.util.RoomCodeUtil;
 import java.util.ArrayList;
@@ -27,6 +28,7 @@ public class RouteManager {
 
     public interface RouteCallback {
         void onRouteReady(List<GeoPoint> routePoints, double distanceKm, double durationMin, String nextTurnInstruction);
+        default void onRouteStepsReady(List<RouteStep> steps) {}
         void onError(String message);
     }
 
@@ -102,7 +104,9 @@ public class RouteManager {
                         JsonArray c = coords.get(i).getAsJsonArray();
                         points.add(new GeoPoint(c.get(1).getAsDouble(), c.get(0).getAsDouble()));
                     }
+                    List<RouteStep> steps = extractRouteSteps(route);
                     String nextTurn = extractNextTurnInstruction(route);
+                    callback.onRouteStepsReady(steps);
                     callback.onRouteReady(points, distKm, durMin, nextTurn);
                 } catch (Exception e) {
                     callback.onError("Gagal membaca data rute.");
@@ -841,6 +845,45 @@ public class RouteManager {
         return minDist > thresholdMeters;
     }
 
+    public static List<RouteStep> extractRouteSteps(JsonObject route) {
+        List<RouteStep> result = new ArrayList<>();
+        try {
+            JsonArray legs = route != null ? route.getAsJsonArray("legs") : null;
+            if (legs == null) return result;
+            for (int l = 0; l < legs.size(); l++) {
+                JsonObject leg = legs.get(l).getAsJsonObject();
+                JsonArray steps = leg.getAsJsonArray("steps");
+                if (steps == null) continue;
+                for (int s = 0; s < steps.size(); s++) {
+                    JsonObject stepObj = steps.get(s).getAsJsonObject();
+                    JsonObject maneuver = stepObj.has("maneuver") && stepObj.get("maneuver").isJsonObject()
+                            ? stepObj.getAsJsonObject("maneuver") : null;
+                    if (maneuver == null || !maneuver.has("location")) continue;
+                    JsonArray loc = maneuver.getAsJsonArray("location");
+                    if (loc == null || loc.size() < 2) continue;
+
+                    double mLng = loc.get(0).getAsDouble();
+                    double mLat = loc.get(1).getAsDouble();
+                    String type = maneuver.has("type") && !maneuver.get("type").isJsonNull()
+                            ? maneuver.get("type").getAsString() : "";
+                    String modifier = maneuver.has("modifier") && !maneuver.get("modifier").isJsonNull()
+                            ? maneuver.get("modifier").getAsString() : "";
+                    String roadName = stepObj.has("name") && !stepObj.get("name").isJsonNull()
+                            ? stepObj.get("name").getAsString().trim() : "";
+                    double dist = stepObj.has("distance") && !stepObj.get("distance").isJsonNull()
+                            ? stepObj.get("distance").getAsDouble() : 0.0;
+
+                    String actionLabel = translateManeuver(type, modifier);
+                    String instruction = !roadName.isEmpty() && !"arrive".equals(type)
+                            ? (actionLabel + " ke " + roadName)
+                            : actionLabel;
+                    result.add(new RouteStep(type, modifier, roadName, instruction, dist, mLat, mLng));
+                }
+            }
+        } catch (Exception ignored) {}
+        return result;
+    }
+
     private String extractNextTurnInstruction(JsonObject route) {
         try {
             JsonArray legs = route.getAsJsonArray("legs");
@@ -865,7 +908,7 @@ public class RouteManager {
         }
     }
 
-    private String translateManeuver(String type, String modifier) {
+    private static String translateManeuver(String type, String modifier) {
         if ("arrive".equals(type)) return "Tiba di tujuan";
         if ("roundabout".equals(type) || "rotary".equals(type)) return "Masuk bundaran";
         if ("uturn".equals(modifier)) return "Putar balik";

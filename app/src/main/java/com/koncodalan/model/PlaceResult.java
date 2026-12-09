@@ -1,8 +1,10 @@
 package com.koncodalan.model;
 
+import androidx.annotation.Keep;
 import java.util.ArrayList;
 import java.util.List;
 
+@Keep
 public class PlaceResult {
     private final String name;
     private final String address;

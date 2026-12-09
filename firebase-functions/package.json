@@ -1,0 +1,17 @@
+{
+  "name": "koncodalan-firebase-functions",
+  "version": "1.0.0",
+  "description": "Scheduled TTL cleanup untuk room KoncoDalan di Firebase Realtime Database",
+  "type": "module",
+  "main": "index.js",
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "test": "node --test index.test.js"
+  },
+  "dependencies": {
+    "firebase-admin": "^13.0.0",
+    "firebase-functions": "^6.1.0"
+  }
+}

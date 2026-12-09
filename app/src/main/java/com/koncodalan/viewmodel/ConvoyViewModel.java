@@ -5,6 +5,7 @@ import androidx.lifecycle.LiveData;
 import androidx.lifecycle.MutableLiveData;
 import androidx.lifecycle.ViewModel;
 import com.koncodalan.data.local.TripHistoryEntity;
+import com.koncodalan.data.remote.FirebaseRoomManager;
 import com.koncodalan.model.Hazard;
 import com.koncodalan.model.Member;
 import com.koncodalan.model.PlaceResult;
@@ -39,11 +40,29 @@ public class ConvoyViewModel extends ViewModel {
         public final int severity;
         public final String text;
         public final boolean hostOfflineLong;
+        public final String laggingMemberUid;
+        public final String laggingMemberName;
+        public final int laggingDistanceMeters;
+        public final int selfLaggingDistanceMeters;
+        public final String selfAheadMemberUid;
+        public final String selfAheadMemberName;
 
         public GapSummary(int severity, String text, boolean hostOfflineLong) {
+            this(severity, text, hostOfflineLong, null, "", 0, 0, null, "");
+        }
+
+        public GapSummary(int severity, String text, boolean hostOfflineLong,
+                          String laggingMemberUid, String laggingMemberName, int laggingDistanceMeters,
+                          int selfLaggingDistanceMeters, String selfAheadMemberUid, String selfAheadMemberName) {
             this.severity = severity;
             this.text = text;
             this.hostOfflineLong = hostOfflineLong;
+            this.laggingMemberUid = laggingMemberUid;
+            this.laggingMemberName = laggingMemberName != null ? laggingMemberName : "";
+            this.laggingDistanceMeters = Math.max(0, laggingDistanceMeters);
+            this.selfLaggingDistanceMeters = Math.max(0, selfLaggingDistanceMeters);
+            this.selfAheadMemberUid = selfAheadMemberUid;
+            this.selfAheadMemberName = selfAheadMemberName != null ? selfAheadMemberName : "";
         }
     }
 
@@ -53,6 +72,8 @@ public class ConvoyViewModel extends ViewModel {
     private final MutableLiveData<Boolean> aiLoading = new MutableLiveData<>(false);
     private final MutableLiveData<Boolean> gpsWeak = new MutableLiveData<>(false);
     private final MutableLiveData<String> nextTurnInstruction = new MutableLiveData<>("");
+    private final MutableLiveData<String> nextTurnDistance = new MutableLiveData<>("");
+    private final MutableLiveData<String> nextTurnAfterInstruction = new MutableLiveData<>("");
     private final MutableLiveData<Boolean> drivingModeActive = new MutableLiveData<>(false);
     private final MutableLiveData<GapSummary> gapSummary = new MutableLiveData<>();
 
@@ -83,6 +104,7 @@ public class ConvoyViewModel extends ViewModel {
     private String destName = null;
     private float lastSpeedKmh = 0f;
     private float lastAzimuthDeg = 0f;
+    private float lastGpsAccuracyMeters = 0f;
     private double lastRouteDistanceKm = 0.0;
     private double lastRouteDurationMin = 0.0;
     private long tripStartTimeMs = 0L;
@@ -97,6 +119,8 @@ public class ConvoyViewModel extends ViewModel {
     public LiveData<Boolean> getAiLoading() { return aiLoading; }
     public LiveData<Boolean> getGpsWeak() { return gpsWeak; }
     public LiveData<String> getNextTurnInstruction() { return nextTurnInstruction; }
+    public LiveData<String> getNextTurnDistance() { return nextTurnDistance; }
+    public LiveData<String> getNextTurnAfterInstruction() { return nextTurnAfterInstruction; }
     public LiveData<Boolean> getDrivingModeActive() { return drivingModeActive; }
     public LiveData<GapSummary> getGapSummary() { return gapSummary; }
 
@@ -111,6 +135,10 @@ public class ConvoyViewModel extends ViewModel {
     public void setAiLoading(boolean loading) { aiLoading.postValue(loading); }
     public void setGpsWeak(boolean weak) { gpsWeak.postValue(weak); }
     public void setNextTurnInstruction(String text) { nextTurnInstruction.postValue(text != null ? text : ""); }
+    public void setNextTurnDetail(String distText, String afterText) {
+        nextTurnDistance.postValue(distText != null ? distText : "");
+        nextTurnAfterInstruction.postValue(afterText != null ? afterText : "");
+    }
 
     public void showPlacePreview(List<PlaceResult> places) {
         previewAlternatives.clear();
@@ -137,6 +165,8 @@ public class ConvoyViewModel extends ViewModel {
         lastRouteDurationMin = 0.0;
         lastDrawnRoutePoints.clear();
         nextTurnInstruction.setValue("");
+        nextTurnDistance.setValue("");
+        nextTurnAfterInstruction.setValue("");
         if (activeRoomCode == null) {
             destName = null;
             destLat = 0.0;
@@ -215,6 +245,8 @@ public class ConvoyViewModel extends ViewModel {
         this.manualDrivingOverride = false;
         this.drivingModeActive.setValue(false);
         this.nextTurnInstruction.setValue("");
+        this.nextTurnDistance.setValue("");
+        this.nextTurnAfterInstruction.setValue("");
         this.destName = null;
         this.destLat = 0.0;
         this.destLng = 0.0;
@@ -239,24 +271,32 @@ public class ConvoyViewModel extends ViewModel {
     }
 
     private GapSummary computeGapSummary(List<Member> members, String currentUid) {
+        long now = simulationMode ? System.currentTimeMillis() : FirebaseRoomManager.currentServerTimeMs();
+        return computeGapSummaryAt(members, currentUid, now);
+    }
+
+    public GapSummary computeGapSummaryAt(List<Member> members, String currentUid, long now) {
         if (members == null || members.isEmpty()) {
             return new GapSummary(GapSummary.SEVERITY_OK, "Menunggu pengendara bergabung…", false);
         }
-        long now = System.currentTimeMillis();
         Member hostMember = findHostMember(members, currentUid);
         float maxSpanMeters = 0f;
         int laggingCount = 0;
         String laggingName = "";
+        String laggingUid = null;
         int laggingDist = 0;
+        int selfLaggingDist = 0;
+        String selfAheadUid = null;
+        String selfAheadName = "";
         String sosName = null;
         int offlineCount = 0;
         float threshold = convoyMonitor.getSeparationThresholdMeters();
 
         boolean hostOfflineLong = false;
         if (hostMember != null && !host && !simulationMode) {
-            boolean hostOffline = !hostMember.isOnline()
-                    || (hostMember.getLastUpdated() > 0 && (now - hostMember.getLastUpdated()) > Constants.HOST_OFFLINE_TAKEOVER_MS);
-            if (hostOffline) {
+            boolean hostTimedOut = hostMember.getLastUpdated() > 0
+                    && (now - hostMember.getLastUpdated()) >= Constants.HOST_OFFLINE_TAKEOVER_MS;
+            if (hostTimedOut) {
                 hostOfflineLong = true;
             }
         }
@@ -270,14 +310,20 @@ public class ConvoyViewModel extends ViewModel {
                 continue;
             }
             if (hostMember != null && !m.getUid().equals(hostMember.getUid())) {
-                float[] d = new float[1];
-                Location.distanceBetween(hostMember.getLat(), hostMember.getLng(), m.getLat(), m.getLng(), d);
-                maxSpanMeters = Math.max(maxSpanMeters, d[0]);
-                if (d[0] > threshold) {
+                float dist = RoomCodeUtil.distanceMeters(
+                        hostMember.getLat(), hostMember.getLng(), m.getLat(), m.getLng());
+                maxSpanMeters = Math.max(maxSpanMeters, dist);
+                if (dist > threshold) {
                     laggingCount++;
-                    if (d[0] > laggingDist) {
-                        laggingDist = Math.round(d[0]);
+                    if (dist > laggingDist) {
+                        laggingDist = Math.round(dist);
+                        laggingUid = m.getUid();
                         laggingName = m.getName() != null ? m.getName().split(" ")[0] : "Rider";
+                    }
+                    if (currentUid != null && currentUid.equals(m.getUid())) {
+                        selfLaggingDist = Math.round(dist);
+                        selfAheadUid = hostMember.getUid();
+                        selfAheadName = hostMember.getName() != null ? hostMember.getName() : "Host";
                     }
                 }
             }
@@ -285,12 +331,14 @@ public class ConvoyViewModel extends ViewModel {
 
         if (sosName != null) {
             return new GapSummary(GapSummary.SEVERITY_SOS,
-                    "DARURAT SOS: " + sosName + " butuh bantuan!  •  Lihat ▾", hostOfflineLong);
+                    "DARURAT SOS: " + sosName + " butuh bantuan!  •  Lihat ▾", hostOfflineLong,
+                    laggingUid, laggingName, laggingDist, selfLaggingDist, selfAheadUid, selfAheadName);
         }
         if (laggingCount > 0) {
             return new GapSummary(GapSummary.SEVERITY_WARNING,
                     "⚠ " + laggingCount + " terpisah (" + laggingName + " "
-                            + RoomCodeUtil.formatDistance(laggingDist) + ")  •  Lihat ▾", hostOfflineLong);
+                            + RoomCodeUtil.formatDistance(laggingDist) + ")  •  Lihat ▾", hostOfflineLong,
+                    laggingUid, laggingName, laggingDist, selfLaggingDist, selfAheadUid, selfAheadName);
         }
         String offlineNote = offlineCount > 0 ? (" • " + offlineCount + " offline") : "";
         return new GapSummary(GapSummary.SEVERITY_OK,
@@ -382,6 +430,8 @@ public class ConvoyViewModel extends ViewModel {
     public float getLastSpeedKmh() { return lastSpeedKmh; }
     public float getLastAzimuthDeg() { return lastAzimuthDeg; }
     public void setLastAzimuthDeg(float azimuth) { this.lastAzimuthDeg = azimuth; }
+    public float getLastGpsAccuracyMeters() { return lastGpsAccuracyMeters; }
+    public void setLastGpsAccuracyMeters(float acc) { this.lastGpsAccuracyMeters = Math.max(0f, acc); }
     public double getLastRouteDistanceKm() { return lastRouteDistanceKm; }
     public double getLastRouteDurationMin() { return lastRouteDurationMin; }
     public void setLastRouteMetrics(double distKm, double durMin, List<GeoPoint> points) {
