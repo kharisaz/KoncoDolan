@@ -4,6 +4,16 @@ Aplikasi Android native untuk navigasi peta dan koordinasi rombongan kendaraan (
 
 ---
 
+## Anggota Kelompok
+
+| Nama | NRP |
+| :--- | :--- |
+| Zaenal Mustofa | `5027241018` |
+| Khumaidi Kharis Az Zacky | `5027241049` |
+| Dimas Muhammad Putra | `5027241076` |
+
+---
+
 ## Ringkasan Fitur
 
 ### 1. Navigasi & Pencarian Lokasi (Mode Solo)
