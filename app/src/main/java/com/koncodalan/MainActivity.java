@@ -84,6 +84,7 @@ public class MainActivity extends AppCompatActivity implements MainUiHost {
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
     private Runnable hideTopToastRunnable;
     private boolean hostOfflineBannerActive = false;
+    private boolean followSimulationHost = true;
     private int activeTabIndex = 0; // 0=Peta, 1=Konvoi, 2=Riwayat, 3=Profil
     private TripHistoryEntity latestTabTrip;
 
@@ -122,6 +123,7 @@ public class MainActivity extends AppCompatActivity implements MainUiHost {
 
         mapHelper.setMemberClickListener(member -> convoyController.openRiderRosterSheet());
         mapHelper.setMapLongPressListener(searchNavController::handleMapLongPressDropPin);
+        mapHelper.setUserMapDragListener(() -> followSimulationHost = false);
 
         sosSensorController.init();
         voiceController.init();
@@ -233,6 +235,7 @@ public class MainActivity extends AppCompatActivity implements MainUiHost {
         binding.btnZoomOut.setOnClickListener(v -> mapHelper.zoomOut());
         binding.fabToggleMapTheme.setOnClickListener(v -> cycleMapThemeMode());
         binding.fabRecenter.setOnClickListener(v -> {
+            followSimulationHost = true;
             mapHelper.clearCatchUpRoute();
             mapHelper.centerToWithZoom(viewModel.getLastLat(), viewModel.getLastLng(), 16.5);
         });
@@ -347,7 +350,7 @@ public class MainActivity extends AppCompatActivity implements MainUiHost {
         if (binding.fabSoloReplayVoice != null) {
             binding.fabSoloReplayVoice.setVisibility(isSoloNav ? View.VISIBLE : View.GONE);
         }
-        binding.cardZoomControls.setVisibility(View.GONE);
+        binding.cardZoomControls.setVisibility(activeTabIndex == 0 ? View.VISIBLE : View.GONE);
 
         binding.layoutRegularDock.setVisibility(isRegular ? View.VISIBLE : View.GONE);
         binding.cardPlacePreview.setVisibility(mode == ConvoyViewModel.BottomUiMode.PLACE_PREVIEW ? View.VISIBLE : View.GONE);
@@ -471,6 +474,7 @@ public class MainActivity extends AppCompatActivity implements MainUiHost {
         if (binding.layoutHistoryTabPage != null) binding.layoutHistoryTabPage.setVisibility(tabIndex == 2 ? View.VISIBLE : View.GONE);
         if (binding.layoutProfileTabPage != null) binding.layoutProfileTabPage.setVisibility(tabIndex == 3 ? View.VISIBLE : View.GONE);
         binding.overlayTop.setVisibility(onMap ? View.VISIBLE : View.GONE);
+        binding.cardZoomControls.setVisibility(onMap ? View.VISIBLE : View.GONE);
         binding.fabToggleMapTheme.setVisibility(onMap ? View.VISIBLE : View.GONE);
         binding.fabRecenter.setVisibility(onMap ? View.VISIBLE : View.GONE);
 
@@ -1040,6 +1044,9 @@ public class MainActivity extends AppCompatActivity implements MainUiHost {
         viewModel.setLastLocation(lat, lng);
         viewModel.setLastAzimuthDeg(bearing);
         viewModel.updateSpeedForDrivingMode(speedKmh, false);
+        if (followSimulationHost) {
+            mapHelper.centerTo(lat, lng);
+        }
         updateTelemetryPill();
         convoyController.checkTransitStopArrival(lat, lng);
         searchNavController.onLocationUpdate(lat, lng, speedKmh);

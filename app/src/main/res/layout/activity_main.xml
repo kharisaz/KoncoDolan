@@ -2807,25 +2807,41 @@
                             android:gravity="center_horizontal"
                             android:orientation="vertical">
 
-                            <com.google.android.material.button.MaterialButton
-                                android:id="@+id/btnRequestTransit"
-                                style="@style/Widget.Material3.Button.TonalButton"
+                            <FrameLayout
                                 android:layout_width="48dp"
-                                android:layout_height="48dp"
-                                android:contentDescription="@string/btn_request_rest"
-                                android:insetLeft="0dp"
-                                android:insetTop="0dp"
-                                android:insetRight="0dp"
-                                android:insetBottom="0dp"
-                                android:minWidth="48dp"
-                                android:padding="0dp"
-                                app:backgroundTint="@color/surface_subtle"
-                                app:cornerRadius="24dp"
-                                app:icon="@drawable/ic_rest"
-                                app:iconGravity="textStart"
-                                app:iconPadding="0dp"
-                                app:iconSize="22dp"
-                                app:iconTint="@color/primary" />
+                                android:layout_height="48dp">
+
+                                <com.google.android.material.button.MaterialButton
+                                    android:id="@+id/btnRequestTransit"
+                                    style="@style/Widget.Material3.Button.TonalButton"
+                                    android:layout_width="48dp"
+                                    android:layout_height="48dp"
+                                    android:contentDescription="@string/btn_request_rest"
+                                    android:insetLeft="0dp"
+                                    android:insetTop="0dp"
+                                    android:insetRight="0dp"
+                                    android:insetBottom="0dp"
+                                    android:minWidth="48dp"
+                                    android:padding="0dp"
+                                    app:backgroundTint="@color/surface_subtle"
+                                    app:cornerRadius="24dp"
+                                    app:icon="@drawable/ic_rest"
+                                    app:iconGravity="textStart"
+                                    app:iconPadding="0dp"
+                                    app:iconSize="22dp"
+                                    app:iconTint="@color/primary" />
+
+                                <View
+                                    android:id="@+id/viewTransitPendingDot"
+                                    android:layout_width="11dp"
+                                    android:layout_height="11dp"
+                                    android:layout_gravity="top|end"
+                                    android:layout_marginTop="2dp"
+                                    android:layout_marginEnd="2dp"
+                                    android:background="@drawable/bg_circle_primary"
+                                    android:backgroundTint="@color/status_sos"
+                                    android:visibility="gone" />
+                            </FrameLayout>
 
                             <TextView
                                 android:layout_width="wrap_content"

@@ -56,7 +56,7 @@ Aplikasi Android native untuk navigasi peta dan koordinasi rombongan kendaraan (
 | **Client Android** | Java 11, XML + ViewBinding, Material 3 | `minSdk 26`, `compileSdk/targetSdk 37`, AGP 9.3.3, Gradle 9.5.0 |
 | **Peta & Spasial** | OSMDroid, OSRM, Overpass, Nominatim, Photon | Rendering peta, *routing* multi-waypoint, *geocoding*, dan POI |
 | **Backend Sync & Auth** | Firebase Auth (Google) + Firebase RTDB | Manajemen room, *presence* (`onDisconnect`), dan *broadcast* |
-| **Penyimpanan Lokal** | Room SQLite (v4, `MIGRATION_3_4`) + SharedPreferences | Riwayat perjalanan + cache evaluasi AI, tempat favorit/terbaru, dan konfigurasi |
+| **Penyimpanan Lokal** | Room SQLite (v5, `MIGRATION_3_4`, `MIGRATION_4_5`) + SharedPreferences | Riwayat perjalanan, jejak rute (`routeTraceJson`), cache evaluasi AI, tempat favorit/terbaru, dan konfigurasi |
 | **Networking** | Retrofit 2 + OkHttp + Gson | Klien HTTP asinkron dengan batas *timeout* terpisah untuk POI |
 | **Backend AI** | Node.js (ESM), Express 4, `@google/genai` | Proxy aman ke Gemini API + fallback Overpass + *rate limiter* |
 
@@ -156,8 +156,8 @@ rooms/
     └── broadcasts/    # Antrean pesan suara/teks append-only
 ```
 
-### Room Database (`trip_history`, v4)
-Menyimpan `roomCode`, `destinationName`, `timestamp`, `totalDistanceKm`, `durationMinutes`, `avgSpeedKmh`, `maxSpeedKmh`, `memberCount`, `sosCount`, `hazardCount`, `role`, `vehicleType`, `transitSummary`, dan `aiDebriefJson` (cache evaluasi AI lokal).
+### Room Database (`trip_history`, v5)
+Menyimpan `roomCode`, `destinationName`, `timestamp`, `totalDistanceKm`, `durationMinutes`, `avgSpeedKmh`, `maxSpeedKmh`, `memberCount`, `sosCount`, `hazardCount`, `role`, `vehicleType`, `transitSummary`, `aiDebriefJson` (cache evaluasi AI lokal), dan `routeTraceJson` (jejak rute aktual untuk Kartu Story PNG di `StoryPreviewActivity`).
 
 ### Endpoint Backend AI
 - `GET /` — *Health check* status layanan dan model aktif.
@@ -170,17 +170,18 @@ Menyimpan `roomCode`, `destinationName`, `timestamp`, `totalDistanceKm`, `durati
 
 ## Pengujian (*Testing*)
 
-### Android Unit Tests
-Mencakup pengujian formasi konvoi & celah berurutan (`ConvoyMonitorTest`), ambang batas & *cooldown* deteksi benturan (`CrashDetectorTest`), validasi kode room (`RoomCodeUtilTest`), pemecahan rute 2-segmen & filter koridor sejalur (`RouteManagerTest`), serta *Confidence Gate* suara lokal (`LocalVoiceRouterTest`):
+### Android Unit & Instrumented Tests
+Mencakup pengujian formasi konvoi & celah berurutan (`ConvoyMonitorTest`, `ConvoyViewModelTest`), ambang batas & *cooldown* deteksi benturan (`CrashDetectorTest`), validasi kode room & deep link (`RoomCodeUtilTest`), pemecahan rute 2-segmen & filter koridor sejalur (`RouteManagerTest`), navigasi progresif (`TurnByTurnTrackerTest`), *Confidence Gate* suara lokal (`LocalVoiceRouterTest`), kalkulasi debrief (`TripDebriefCalculatorTest`), Lab Simulasi Offline (`OfflineDemoEngineTest`), model alur pengguna (`UserFlowModelsTest`), serta ekspor Story Card PNG (`StoryExportTest`):
 ```bash
 ./gradlew testDebugUnitTest
+./gradlew connectedDebugAndroidTest
 ```
 
-### Backend AI Tests
-Mencakup validasi sanitasi *prompt*, *rate limiter*, verifikasi *fallback* JSON, pengujian HTTP endpoint (Auth, Rate Limit, `Convoy Briefing` + Open-Meteo, & `Trip Debrief`):
+### Backend AI & Firebase Functions Tests
+Mencakup validasi sanitasi *prompt*, *rate limiter*, verifikasi RS256, CORS, pengujian HTTP endpoint (`ask-copilot`, `find-transit`, `convoy-briefing`, `trip-debrief`), serta TTL cleanup & kontrak `database.rules.json`:
 ```bash
-cd backend-ai
-npm test
+npm --prefix backend-ai test
+npm --prefix firebase-functions test
 ```
 
 ---

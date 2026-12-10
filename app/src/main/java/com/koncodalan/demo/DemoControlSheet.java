@@ -38,12 +38,17 @@ public class DemoControlSheet extends BottomSheetDialogFragment {
     private DemoActionListener listener;
     private boolean autoDriveRunning = true;
     private int activeBotCount = 2;
+    private boolean hasApprovedTransit = false;
     private MaterialButton btnAutoDrive;
     private MaterialButton btn2Bots, btn3Bots, btn5Bots;
+    private MaterialButton btnArriveTransit;
+    private android.widget.TextView tvStatusSummary;
 
-    public void setConfig(boolean autoDriveRunning, int activeBotCount, DemoActionListener listener) {
+    public void setConfig(boolean autoDriveRunning, int activeBotCount,
+                          boolean hasApprovedTransit, DemoActionListener listener) {
         this.autoDriveRunning = autoDriveRunning;
         this.activeBotCount = activeBotCount;
+        this.hasApprovedTransit = hasApprovedTransit;
         this.listener = listener;
     }
 
@@ -58,6 +63,7 @@ public class DemoControlSheet extends BottomSheetDialogFragment {
             btnBack.setOnClickListener(v -> dismiss());
         }
 
+        tvStatusSummary = view.findViewById(R.id.tvDemoStatusSummary);
         btnAutoDrive = view.findViewById(R.id.btnDemoToggleAutoDrive);
         updateAutoDriveVisual();
         if (btnAutoDrive != null) {
@@ -103,47 +109,56 @@ public class DemoControlSheet extends BottomSheetDialogFragment {
 
         wireButton(view, R.id.btnScenarioLagging, () -> {
             if (listener != null) listener.onTriggerLagging();
-            showNotice("Skenario: Rider tertinggal diaktifkan");
-        }, false);
+            showNotice("Budi tertinggal — lihat banner aksi di cockpit");
+        }, true);
 
         wireButton(view, R.id.btnScenarioTransit, () -> {
             if (listener != null) listener.onTriggerTransitRequest();
-            showNotice("Skenario: Minta singgah SPBU diajukan");
-        }, false);
+            showNotice("Budi minta singgah SPBU — ketuk tombol Singgah untuk setujui");
+        }, true);
 
         wireButton(view, R.id.btnScenarioStopped, () -> {
             if (listener != null) listener.onTriggerStopped();
-            showNotice("Skenario: Rider berhenti di pinggir jalan");
-        }, false);
+            showNotice("Budi berhenti di pinggir jalan");
+        }, true);
 
         wireButton(view, R.id.btnScenarioSignalLost, () -> {
             if (listener != null) listener.onTriggerSignalLost();
-            showNotice("Skenario: Sinyal rider terputus");
-        }, false);
+            showNotice("Sinyal Budi terputus (Last Known Location)");
+        }, true);
 
         wireButton(view, R.id.btnScenarioHazard, () -> {
             if (listener != null) listener.onTriggerHazard();
-            showNotice("Skenario: Penanda hambatan jalan dipasang");
-        }, false);
+            showNotice("Penanda hambatan jalan dipasang di depan rute");
+        }, true);
 
+        btnArriveTransit = view.findViewById(R.id.btnScenarioArriveTransit);
+        if (btnArriveTransit != null) {
+            btnArriveTransit.setAlpha(hasApprovedTransit ? 1.0f : 0.55f);
+            if (!hasApprovedTransit) {
+                btnArriveTransit.setText("Tiba di Singgah*");
+            }
+        }
         wireButton(view, R.id.btnScenarioArriveTransit, () -> {
             if (listener != null) listener.onSimulateArriveTransit();
-        }, false);
+        }, hasApprovedTransit);
 
         wireButton(view, R.id.btnScenarioBotSos, () -> {
             if (listener != null) listener.onTriggerBotSos();
-            showNotice("Skenario: Rider memicu sinyal SOS");
-        }, false);
+            showNotice("Budi memicu sinyal darurat SOS!");
+        }, true);
 
         wireButton(view, R.id.btnScenarioCrash, () -> {
             if (listener != null) listener.onTriggerSimulatedCrash();
-            showNotice("Skenario: Simulasi benturan terdeteksi");
+            showNotice("Simulasi benturan terdeteksi");
         }, true);
 
         wireButton(view, R.id.btnDemoRecover, () -> {
+            autoDriveRunning = true;
+            updateAutoDriveVisual();
             if (listener != null) listener.onRecoverBots();
-            showNotice("Seluruh status rombongan dipulihkan ke aman");
-        }, false);
+            showNotice("Rombongan dipulihkan rapi & Auto-Drive aktif");
+        }, true);
 
         wireButton(view, R.id.btnDemoExit, () -> {
             if (listener != null) listener.onExitDemo();
@@ -166,9 +181,14 @@ public class DemoControlSheet extends BottomSheetDialogFragment {
 
     private void updateAutoDriveVisual() {
         if (btnAutoDrive == null || !isAdded()) return;
-        btnAutoDrive.setText(autoDriveRunning ? "Simulasi: Berjalan" : "Simulasi: Dijeda");
+        btnAutoDrive.setText(autoDriveRunning ? "Auto-Drive: Aktif" : "Auto-Drive: Dijeda");
         int colorRes = autoDriveRunning ? R.color.status_ok : R.color.text_secondary;
         btnAutoDrive.setBackgroundTintList(ContextCompat.getColorStateList(requireContext(), colorRes));
+        if (tvStatusSummary != null) {
+            tvStatusSummary.setText(autoDriveRunning
+                    ? "Peranmu: Host (Auto-Drive) • Target skenario: Budi"
+                    : "Peranmu: Host (GPS Asli) • Target skenario: Budi");
+        }
     }
 
     private void updateBotCountVisual() {

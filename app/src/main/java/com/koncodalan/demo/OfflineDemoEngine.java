@@ -118,6 +118,13 @@ public class OfflineDemoEngine {
         return activeBotCount;
     }
 
+    public boolean hasApprovedTransit() {
+        for (TransitPoint tp : transits) {
+            if ("APPROVED".equals(tp.getStatus())) return true;
+        }
+        return false;
+    }
+
     public void setAutoDriveEnabled(boolean enabled) {
         if (!running) return;
         this.autoDriveEnabled = enabled;
@@ -456,10 +463,15 @@ public class OfflineDemoEngine {
         if (!running) return;
         bot1Overridden = false;
         overriddenBot1 = null;
+        if (reachedDestination) {
+            reachedDestination = false;
+            currentIndex = Math.min(activeBotCount + 1, Math.max(0, activePoints.size() - 1));
+        }
+        autoDriveEnabled = true;
         if (hostMember != null) hostMember.setStatus(Constants.STATUS_OK);
         stepOnce();
         if (listener != null) {
-            listener.onBroadcast("Mode Simulasi", "Semua rider virtual kembali dalam formasi rapi (OK).");
+            listener.onBroadcast("Mode Simulasi", "Semua rider virtual kembali rapi (OK) & Auto-Drive aktif.");
         }
     }
 

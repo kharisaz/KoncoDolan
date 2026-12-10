@@ -62,6 +62,21 @@
                 app:iconTint="@color/text_secondary" />
         </LinearLayout>
 
+        <!-- Info Peran & Target Skenario -->
+        <TextView
+            android:id="@+id/tvDemoStatusSummary"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:background="@drawable/bg_pill_badge"
+            android:backgroundTint="@color/primary_container"
+            android:paddingHorizontal="12dp"
+            android:paddingVertical="8dp"
+            android:text="Peranmu: Host (Auto-Drive) • Target skenario: Budi"
+            android:textColor="@color/on_primary_container"
+            android:textSize="11.5sp"
+            android:textStyle="bold" />
+
         <!-- KARTU 1: KONTROL PERJALANAN & ROMBONGAN -->
         <com.google.android.material.card.MaterialCardView
             android:layout_width="match_parent"
@@ -251,7 +266,7 @@
                         android:ellipsize="end"
                         android:maxLines="1"
                         android:paddingHorizontal="8dp"
-                        android:text="Rider Tertinggal"
+                        android:text="Budi Tertinggal"
                         android:textAllCaps="false"
                         android:textColor="@color/text_primary"
                         android:textSize="12sp"
@@ -273,7 +288,7 @@
                         android:ellipsize="end"
                         android:maxLines="1"
                         android:paddingHorizontal="8dp"
-                        android:text="Singgah SPBU"
+                        android:text="Budi Minta SPBU"
                         android:textAllCaps="false"
                         android:textColor="@color/text_primary"
                         android:textSize="12sp"
@@ -304,7 +319,7 @@
                         android:ellipsize="end"
                         android:maxLines="1"
                         android:paddingHorizontal="8dp"
-                        android:text="Rider Berhenti"
+                        android:text="Budi Berhenti"
                         android:textAllCaps="false"
                         android:textColor="@color/text_primary"
                         android:textSize="12sp"
@@ -326,7 +341,7 @@
                         android:ellipsize="end"
                         android:maxLines="1"
                         android:paddingHorizontal="8dp"
-                        android:text="Sinyal Terputus"
+                        android:text="Sinyal Budi Hilang"
                         android:textAllCaps="false"
                         android:textColor="@color/text_primary"
                         android:textSize="12sp"
@@ -438,7 +453,7 @@
                         android:ellipsize="end"
                         android:maxLines="1"
                         android:paddingHorizontal="8dp"
-                        android:text="Rider SOS"
+                        android:text="Budi SOS"
                         android:textAllCaps="false"
                         android:textColor="@color/status_sos"
                         android:textSize="12sp"

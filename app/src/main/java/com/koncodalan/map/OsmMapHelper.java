@@ -89,6 +89,7 @@ public class OsmMapHelper {
     private String sweeperUid;
     private MemberClickListener memberClickListener;
     private MapLongPressListener longPressListener;
+    private Runnable userMapDragListener;
 
     public OsmMapHelper(Context context, MapView mapView) {
         this.context = context;
@@ -136,6 +137,16 @@ public class OsmMapHelper {
             }
         });
         mapView.getOverlays().add(0, eventsOverlay);
+        mapView.setOnTouchListener((v, event) -> {
+            if (event.getAction() == android.view.MotionEvent.ACTION_MOVE && userMapDragListener != null) {
+                userMapDragListener.run();
+            }
+            return false;
+        });
+    }
+
+    public void setUserMapDragListener(Runnable listener) {
+        this.userMapDragListener = listener;
     }
 
     public void setMemberClickListener(MemberClickListener listener) {

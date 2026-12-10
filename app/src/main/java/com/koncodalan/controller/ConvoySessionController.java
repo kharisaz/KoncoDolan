@@ -305,6 +305,7 @@ public class ConvoySessionController {
                     }
                 }
         );
+        host.getMapHelper().centerToWithZoom(vm.getLastLat(), vm.getLastLng(), 16.2);
         host.drawCurrentRoute(null);
         host.showQuickNotice("Lab Simulasi aktif • Auto-Drive berjalan. Ketuk Panel di atas untuk skenario.", 2600L);
     }
@@ -317,6 +318,7 @@ public class ConvoySessionController {
         OfflineDemoEngine demoEngine = host.getDemoEngine();
         DemoControlSheet sheet = new DemoControlSheet();
         sheet.setConfig(demoEngine.isAutoDriveEnabled(), demoEngine.getActiveBotCount(),
+                demoEngine.hasApprovedTransit(),
                 new DemoControlSheet.DemoActionListener() {
             @Override public void onToggleAutoDrive() { demoEngine.toggleAutoDrive(); }
             @Override public void onRestartRoute() { demoEngine.restartRoute(); }
@@ -333,7 +335,10 @@ public class ConvoySessionController {
                 }
             }
             @Override public void onTriggerSimulatedCrash() { demoEngine.triggerSimulatedCrash(); }
-            @Override public void onRecoverBots() { demoEngine.recoverAllBots(); }
+            @Override public void onRecoverBots() {
+                if (ConvoyServiceBus.getCurrentSosState().sosSent) host.revokeMySos();
+                demoEngine.recoverAllBots();
+            }
             @Override public void onExitDemo() { exitConvoyOrDemo(false); }
         });
         sheet.show(host.getActivity().getSupportFragmentManager(), "DemoControlSheet");
@@ -367,6 +372,7 @@ public class ConvoySessionController {
                 }
                 if (binding.btnLaggingCatchUp != null) {
                     binding.btnLaggingCatchUp.setVisibility(View.VISIBLE);
+                    binding.btnLaggingCatchUp.setText("Susul Rombongan");
                     binding.btnLaggingCatchUp.setOnClickListener(v -> host.startCatchUpRouteTo(ahead));
                 }
                 long now = System.currentTimeMillis();
@@ -394,6 +400,7 @@ public class ConvoySessionController {
                 }
                 if (binding.btnLaggingCatchUp != null) {
                     binding.btnLaggingCatchUp.setVisibility(View.VISIBLE);
+                    binding.btnLaggingCatchUp.setText("Hampiri");
                     binding.btnLaggingCatchUp.setOnClickListener(v -> host.startCatchUpRouteTo(lagging));
                 }
                 return;
@@ -561,6 +568,10 @@ public class ConvoySessionController {
         }
         host.getMapHelper().updateTransitMarkers(activeApprovedTransitPoints);
         vm.setLatestPendingTransit(pending);
+        if (host.getBinding().viewTransitPendingDot != null) {
+            host.getBinding().viewTransitPendingDot.setVisibility(
+                    vm.isHost() && pending != null ? View.VISIBLE : View.GONE);
+        }
         androidx.fragment.app.Fragment roster = host.getActivity().getSupportFragmentManager()
                 .findFragmentByTag("RiderRosterSheet");
         if (roster instanceof RiderRosterSheet) {
@@ -1159,6 +1170,9 @@ public class ConvoySessionController {
                 androidx.core.content.ContextCompat.getColor(host.getActivity(), R.color.cockpit_pill_bg));
         if (binding.cardLaggingAction != null) {
             binding.cardLaggingAction.setVisibility(View.GONE);
+        }
+        if (binding.viewTransitPendingDot != null) {
+            binding.viewTransitPendingDot.setVisibility(View.GONE);
         }
         host.applySosButtonVisual(false);
         host.updateTelemetryPill();
