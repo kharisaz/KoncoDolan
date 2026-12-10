@@ -33,12 +33,12 @@ public class HazardReportBottomSheet extends BottomSheetDialogFragment {
         view.findViewById(R.id.cardHazardHujan).setOnClickListener(v -> pick("HUJAN"));
         view.findViewById(R.id.cardHazardBahaya).setOnClickListener(v -> pick("BAHAYA"));
 
-        wireQuick(view, R.id.cardHazQuickWait, "Tunggu aku sebentar, posisi agak tertinggal.");
-        wireQuick(view, R.id.cardHazQuickFuel, "BBM saya menipis, mohon cari SPBU terdekat.");
-        wireQuick(view, R.id.cardHazQuickRest, "Usul istirahat atau ibadah sebentar di depan.");
-        wireQuick(view, R.id.cardHazQuickPullOver, "Saya menepi sebentar karena ada kendala motor.");
-        wireQuick(view, R.id.cardHazQuickRaincoat, "Berhenti sebentar untuk pakai jas hujan.");
-        wireQuick(view, R.id.cardHazQuickGo, "Kondisi aman, siap lanjut jalan!");
+        wireQuick(view, R.id.cardHazQuickWait, "Tunggu saya.");
+        wireQuick(view, R.id.cardHazQuickFuel, "BBM menipis.");
+        wireQuick(view, R.id.cardHazQuickRest, "Usul istirahat.");
+        wireQuick(view, R.id.cardHazQuickPullOver, "Saya menepi.");
+        wireQuick(view, R.id.cardHazQuickRaincoat, "Pakai jas hujan dulu.");
+        wireQuick(view, R.id.cardHazQuickGo, "Siap lanjut.");
         return view;
     }
 

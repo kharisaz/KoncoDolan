@@ -95,4 +95,56 @@ public class TurnByTurnTrackerTest {
         assertTrue(arrived.get());
         assertFalse(tracker.hasActiveSteps());
     }
+
+    @Test
+    public void tracker_handlesEmptyNullAndResetSafely() {
+        TurnByTurnTracker tracker = new TurnByTurnTracker();
+        assertFalse(tracker.hasActiveSteps());
+        tracker.setSteps(null);
+        assertFalse(tracker.hasActiveSteps());
+        assertEquals("", TurnByTurnTracker.formatBanner(null, 100f));
+
+        RouteStep s = new RouteStep("turn", "left", "Jl. Tunjungan",
+                "Belok kiri ke Jl. Tunjungan", 120, -7.2600, 112.7400);
+        assertEquals("Belok kiri ke Jl. Tunjungan", TurnByTurnTracker.formatBanner(s, 10f));
+        assertTrue(TurnByTurnTracker.formatBanner(s, 120f).contains("120 m"));
+
+        tracker.setSteps(Arrays.asList(s));
+        assertTrue(tracker.hasActiveSteps());
+        tracker.reset();
+        assertFalse(tracker.hasActiveSteps());
+    }
+
+    @Test
+    public void tracker_skipsMissedManeuverWhenCloseToNextAndProvidesAfterStepPreview() {
+        TurnByTurnTracker tracker = new TurnByTurnTracker();
+        RouteStep turn1 = new RouteStep("turn", "right", "Jl. Pertama",
+                "Belok kanan ke Jl. Pertama", 150, -7.2600, 112.7500);
+        RouteStep turn2 = new RouteStep("turn", "left", "Jl. Kedua",
+                "Belok kiri ke Jl. Kedua", 200, -7.2615, 112.7500);
+        RouteStep arrive = new RouteStep("arrive", "", "",
+                "Tiba di tujuan", 0, -7.2650, 112.7500);
+
+        tracker.setSteps(Arrays.asList(turn1, turn2, arrive));
+        List<String> afterPreviews = new ArrayList<>();
+        TurnByTurnTracker.Listener listener = new TurnByTurnTracker.Listener() {
+            @Override public void onBannerUpdated(String bannerText) {}
+            @Override
+            public void onTurnDetailUpdated(String distanceText, String instructionText, String afterStepText) {
+                afterPreviews.add(afterStepText);
+            }
+            @Override public void onVoicePrompt(String spokenPrompt) {}
+            @Override public void onDestinationArrived() {}
+        };
+
+        // Mendekati turn1 (~55m -> closestSeen <= 90m)
+        tracker.onLocationUpdate(-7.2595, 112.7500, listener);
+        assertEquals(0, tracker.getCurrentStepIndex());
+        assertTrue(afterPreviews.get(0).contains("belok kiri ke jl. kedua"));
+
+        // GPS lompat melewati turn1 dan sudah lebih dekat ke turn2 (~55m dari turn2)
+        tracker.onLocationUpdate(-7.2610, 112.7500, listener);
+        assertEquals("Should jump forward to turn2 when closer to next maneuver", 1, tracker.getCurrentStepIndex());
+        assertTrue(afterPreviews.get(afterPreviews.size() - 1).contains("tiba di tujuan"));
+    }
 }

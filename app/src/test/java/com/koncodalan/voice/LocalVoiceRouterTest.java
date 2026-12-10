@@ -60,4 +60,19 @@ public class LocalVoiceRouterTest {
         assertEquals(LocalVoiceRouter.Action.ROUTE_TO_AI,
                 LocalVoiceRouter.route("Bagaimana cuaca di Bromo?").action);
     }
+
+    @Test
+    public void nullEmptyPunctuationAndRainHazard_handledSafely() {
+        assertEquals(LocalVoiceRouter.Action.ROUTE_TO_AI, LocalVoiceRouter.route(null).action);
+        assertEquals(LocalVoiceRouter.Action.ROUTE_TO_AI, LocalVoiceRouter.route("   ").action);
+        assertEquals(LocalVoiceRouter.Action.ROUTE_TO_AI, LocalVoiceRouter.route("!!! ???").action);
+
+        LocalVoiceRouter.Decision rain = LocalVoiceRouter.route("Awas depan hujan deras");
+        assertEquals(LocalVoiceRouter.Action.REPORT_HAZARD, rain.action);
+        assertEquals("HUJAN", rain.category);
+
+        LocalVoiceRouter.Decision flood = LocalVoiceRouter.route("Jalan banjir");
+        assertEquals(LocalVoiceRouter.Action.REPORT_HAZARD, flood.action);
+        assertEquals("HUJAN", flood.category);
+    }
 }

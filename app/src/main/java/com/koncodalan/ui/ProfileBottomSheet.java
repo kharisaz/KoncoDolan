@@ -113,10 +113,12 @@ public class ProfileBottomSheet extends BottomSheetDialogFragment {
     }
 
     private String extractInitials(String name) {
-        String[] parts = name.trim().split("\\s+");
+        if (name == null || name.trim().isEmpty()) return "KD";
+        String clean = name.trim();
+        String[] parts = clean.split("\\s+");
         if (parts.length >= 2) {
             return ("" + parts[0].charAt(0) + parts[1].charAt(0)).toUpperCase(Locale.US);
         }
-        return name.substring(0, Math.min(2, name.length())).toUpperCase(Locale.US);
+        return clean.substring(0, Math.min(2, clean.length())).toUpperCase(Locale.US);
     }
 }

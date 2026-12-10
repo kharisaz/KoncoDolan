@@ -179,6 +179,9 @@
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/btnCreateMotor"
                 style="@style/Widget.Material3.Button.OutlinedButton"
+                android:textColor="@color/convoy_choice_content"
+                app:iconTint="@color/convoy_choice_content"
+                app:backgroundTint="@color/convoy_choice_fill"
                 android:layout_width="0dp"
                 android:layout_height="48dp"
                 android:layout_weight="1"
@@ -190,6 +193,9 @@
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/btnCreateMobil"
                 style="@style/Widget.Material3.Button.OutlinedButton"
+                android:textColor="@color/convoy_choice_content"
+                app:iconTint="@color/convoy_choice_content"
+                app:backgroundTint="@color/convoy_choice_fill"
                 android:layout_width="0dp"
                 android:layout_height="48dp"
                 android:layout_weight="1"
@@ -221,6 +227,9 @@
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/btnCreateSep500"
                 style="@style/Widget.Material3.Button.OutlinedButton"
+                android:textColor="@color/convoy_choice_content"
+                app:iconTint="@color/convoy_choice_content"
+                app:backgroundTint="@color/convoy_choice_fill"
                 android:layout_width="0dp"
                 android:layout_height="48dp"
                 android:layout_weight="1"
@@ -230,6 +239,9 @@
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/btnCreateSep1000"
                 style="@style/Widget.Material3.Button.OutlinedButton"
+                android:textColor="@color/convoy_choice_content"
+                app:iconTint="@color/convoy_choice_content"
+                app:backgroundTint="@color/convoy_choice_fill"
                 android:layout_width="0dp"
                 android:layout_height="48dp"
                 android:layout_weight="1"
@@ -239,6 +251,9 @@
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/btnCreateSep2000"
                 style="@style/Widget.Material3.Button.OutlinedButton"
+                android:textColor="@color/convoy_choice_content"
+                app:iconTint="@color/convoy_choice_content"
+                app:backgroundTint="@color/convoy_choice_fill"
                 android:layout_width="0dp"
                 android:layout_height="48dp"
                 android:layout_weight="1"

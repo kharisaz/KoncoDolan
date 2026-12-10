@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="48dp"
+    android:height="48dp"
+    android:viewportWidth="48"
+    android:viewportHeight="48">
+
+    <!--
+        Logo Vektor Minimalis KoncoDalan:
+        Monogram 'K' organik gabungan rute jalan & waypoint lokasi.
+    -->
+
+    <!-- Batang Utama Kiri -->
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M16,12 L16,36"
+        android:strokeColor="#3730A3"
+        android:strokeLineCap="round"
+        android:strokeWidth="3.5" />
+
+    <!-- Lengkungan Rute Kanan (Lengan Monogram K) -->
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M32,13 C26,19 21,22 17,24 C21,26 26,29 32,35"
+        android:strokeColor="#3730A3"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:strokeWidth="3.5" />
+
+    <!-- Waypoint Utama (Amber Gold) -->
+    <path
+        android:fillColor="#F59E0B"
+        android:pathData="M33,12m-2.5,0a2.5,2.5 0,1 1,5 0a2.5,2.5 0,1 1,-5 0" />
+
+    <!-- Titik Pendamping (Indigo Soft) -->
+    <path
+        android:fillColor="#6366F1"
+        android:pathData="M16,12m-2,0a2,2 0,1 1,4 0a2,2 0,1 1,-4 0" />
+</vector>

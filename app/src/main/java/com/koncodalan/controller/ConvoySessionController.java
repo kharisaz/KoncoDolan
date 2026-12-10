@@ -84,6 +84,9 @@ public class ConvoySessionController {
     public void wireViews() {
         ActivityMainBinding binding = host.getBinding();
 
+        if (binding.etTabJoinCode != null && binding.layoutTabCodeBoxes != null) {
+            JoinConvoyBottomSheet.bindCodeBoxes(binding.etTabJoinCode, binding.layoutTabCodeBoxes);
+        }
         binding.btnJoinShortcut.setOnClickListener(v -> {
             String typed = (binding.etTabJoinCode != null && binding.etTabJoinCode.getText() != null)
                     ? binding.etTabJoinCode.getText().toString().trim() : null;
@@ -313,7 +316,8 @@ public class ConvoySessionController {
         }
         OfflineDemoEngine demoEngine = host.getDemoEngine();
         DemoControlSheet sheet = new DemoControlSheet();
-        sheet.setConfig(demoEngine.isAutoDriveEnabled(), new DemoControlSheet.DemoActionListener() {
+        sheet.setConfig(demoEngine.isAutoDriveEnabled(), demoEngine.getActiveBotCount(),
+                new DemoControlSheet.DemoActionListener() {
             @Override public void onToggleAutoDrive() { demoEngine.toggleAutoDrive(); }
             @Override public void onRestartRoute() { demoEngine.restartRoute(); }
             @Override public void onSetBotCount(int count) { demoEngine.setBotCount(count); }
@@ -557,6 +561,12 @@ public class ConvoySessionController {
         }
         host.getMapHelper().updateTransitMarkers(activeApprovedTransitPoints);
         vm.setLatestPendingTransit(pending);
+        androidx.fragment.app.Fragment roster = host.getActivity().getSupportFragmentManager()
+                .findFragmentByTag("RiderRosterSheet");
+        if (roster instanceof RiderRosterSheet) {
+            ((RiderRosterSheet) roster).setTransitContext(vm.getConvoyMonitor().getSeparationThresholdMeters(),
+                    pending, String.join(", ", vm.getApprovedTransitNames()));
+        }
         if (vm.isHost() && pending != null && pending.getId() != null
                 && !pending.getId().equals(vm.getLastNotifiedPendingTransitId())) {
             vm.setLastNotifiedPendingTransitId(pending.getId());
@@ -607,11 +617,7 @@ public class ConvoySessionController {
     }
 
     private void handleIncomingBroadcast(String sender, String msg) {
-        String logText = host.getViewModel().appendLog(sender + ": " + msg);
-        if (!Boolean.TRUE.equals(host.getViewModel().getDrivingModeActive().getValue())) {
-            host.getBinding().cardLogChat.setVisibility(View.VISIBLE);
-        }
-        host.getBinding().tvLogChat.setText(logText);
+        host.getViewModel().appendLog(sender + ": " + msg);
         if (msg != null && msg.startsWith("🎙")) {
             return; // audio diputar langsung oleh VoiceClipPlayer
         }
@@ -817,8 +823,11 @@ public class ConvoySessionController {
         String activeSummary = String.join(", ", vm.getApprovedTransitNames());
         sheet.setConfig(vm.isHost(), hasRoute, vm.getLatestPendingTransit(), activeSummary,
                 new TransitBottomSheet.TransitActionListener() {
+                    private int latestSearch;
+
                     @Override
                     public void onFetchCandidates(String category, boolean alongRoute) {
+                        int search = ++latestSearch;
                         final boolean[] fellBack = {false};
                         RouteManager.PlaceListCallback cb = new RouteManager.PlaceListCallback() {
                             @Override
@@ -828,14 +837,14 @@ public class ConvoySessionController {
 
                             @Override
                             public void onPlacesFound(List<PlaceResult> places) {
-                                if (sheet.isAdded()) {
+                                if (search == latestSearch && sheet.isAdded()) {
                                     sheet.updateCategoryCandidates(places, alongRoute && !fellBack[0]);
                                 }
                             }
 
                             @Override
                             public void onError(String message) {
-                                if (sheet.isAdded()) sheet.showCandidateError(message);
+                                if (search == latestSearch && sheet.isAdded()) sheet.showCandidateError(message);
                             }
                         };
                         if (alongRoute && !vm.getLastDrawnRoutePoints().isEmpty()) {
@@ -859,16 +868,17 @@ public class ConvoySessionController {
 
                     @Override
                     public void onCustomPlaceRequested(String query) {
+                        int search = ++latestSearch;
                         host.getRouteManager().searchPlaces(query, vm.getLastLat(), vm.getLastLng(),
                                 new RouteManager.PlaceListCallback() {
                                     @Override
                                     public void onPlacesFound(List<PlaceResult> places) {
-                                        if (sheet.isAdded()) sheet.updateCustomCandidates(places);
+                                        if (search == latestSearch && sheet.isAdded()) sheet.updateCustomCandidates(places);
                                     }
 
                                     @Override
                                     public void onError(String message) {
-                                        if (sheet.isAdded()) sheet.showCandidateError(message);
+                                        if (search == latestSearch && sheet.isAdded()) sheet.showCandidateError(message);
                                     }
                                 });
                     }
@@ -1129,7 +1139,6 @@ public class ConvoySessionController {
         }
         host.getPrefsManager().clearPendingSos();
 
-        final List<GeoPoint> routeSnapshot = new ArrayList<>(vm.getLastDrawnRoutePoints());
 
         Intent stopSvc = new Intent(host.getActivity(), ConvoyForegroundService.class);
         host.getActivity().stopService(stopSvc);
@@ -1145,7 +1154,7 @@ public class ConvoySessionController {
         ActivityMainBinding binding = host.getBinding();
         binding.tvLogChat.setText("");
         binding.cardLogChat.setVisibility(View.GONE);
-        binding.tvGapMeter.setText("Menunggu anggota…");
+        binding.tvGapMeter.setText(binding.cockpitShortcuts == null ? "Menunggu anggota…" : "0");
         binding.cardGapMeter.setCardBackgroundColor(
                 androidx.core.content.ContextCompat.getColor(host.getActivity(), R.color.cockpit_pill_bg));
         if (binding.cardLaggingAction != null) {
@@ -1158,11 +1167,11 @@ public class ConvoySessionController {
                 : (saveHistory ? "Konvoi berakhir & riwayat disimpan" : "Keluar dari room"));
 
         if (savedSummary != null) {
-            showTouringSummaryCard(savedSummary, routeSnapshot);
+            showTouringSummaryCard(savedSummary);
         }
     }
 
-    private void showTouringSummaryCard(TripHistoryEntity trip, List<GeoPoint> routeSnapshot) {
+    private void showTouringSummaryCard(TripHistoryEntity trip) {
         View view = host.getActivity().getLayoutInflater().inflate(R.layout.dialog_trip_summary, null);
         TextView tvBadge = view.findViewById(R.id.tvSummaryBadge);
         TextView tvDetails = view.findViewById(R.id.tvSummaryDetails);
@@ -1191,7 +1200,6 @@ public class ConvoySessionController {
             dialog.dismiss();
             TripDebriefBottomSheet sheet = new TripDebriefBottomSheet();
             sheet.setTrip(trip);
-            sheet.setRoutePoints(routeSnapshot);
             sheet.show(host.getActivity().getSupportFragmentManager(), "TripDebriefSheet");
         });
         view.findViewById(R.id.btnCloseSummary).setOnClickListener(v -> dialog.dismiss());

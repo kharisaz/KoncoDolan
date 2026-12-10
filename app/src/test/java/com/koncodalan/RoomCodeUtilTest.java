@@ -53,6 +53,15 @@ public class RoomCodeUtilTest {
         assertEquals("KNC482", RoomCodeUtil.extractInviteCode(fullInvite));
         String labelOnly = "Yuk gabung konvoi, Kode Room: AB92XZ sekarang!";
         assertEquals("AB92XZ", RoomCodeUtil.extractInviteCode(labelOnly));
+        assertEquals("KNC482", RoomCodeUtil.extractInviteCode("https://koncodalan.app/join/KNC482"));
+        assertEquals("KNC482", RoomCodeUtil.extractInviteCode("koncodalan://join?code=KNC482"));
         assertEquals("", RoomCodeUtil.extractInviteCode("   "));
+    }
+
+    @Test
+    public void formatDistance_switchesCleanlyBetweenMetersAndKilometers() {
+        assertEquals("0 m", RoomCodeUtil.formatDistance(0f));
+        assertEquals("450 m", RoomCodeUtil.formatDistance(450.2f));
+        assertTrue(RoomCodeUtil.formatDistance(1500f).contains("1") && RoomCodeUtil.formatDistance(1500f).contains("km"));
     }
 }

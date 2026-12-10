@@ -8,6 +8,7 @@ import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.EditText;
+import android.widget.TextView;
 import android.widget.Toast;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -59,6 +60,8 @@ public class JoinConvoyBottomSheet extends BottomSheetDialogFragment {
         view.findViewById(R.id.btnCloseJoinConvoy).setOnClickListener(v -> dismiss());
 
         EditText etCode = view.findViewById(R.id.etJoinRoomCode);
+        final android.view.ViewGroup codeBoxes = view.findViewById(R.id.layoutJoinCodeBoxes);
+        bindCodeBoxes(etCode, codeBoxes);
         MaterialButton btnPaste = view.findViewById(R.id.btnPasteCode);
         MaterialButtonToggleGroup toggleVehicle = view.findViewById(R.id.toggleJoinVehicle);
         MaterialButton btnJoin = view.findViewById(R.id.btnSubmitJoinRoom);
@@ -115,5 +118,28 @@ public class JoinConvoyBottomSheet extends BottomSheetDialogFragment {
         });
 
         return view;
+    }
+    public static void bindCodeBoxes(EditText etCode, ViewGroup codeBoxes) {
+        final Runnable renderCodeBoxes = () -> {
+            String typed = RoomCodeUtil.normalize(etCode.getText().toString());
+            int active = Math.min(typed.length(), 5);
+            for (int i = 0; i < codeBoxes.getChildCount(); i++) {
+                TextView box = (TextView) codeBoxes.getChildAt(i);
+                box.setText(i < typed.length() ? String.valueOf(typed.charAt(i)) : "");
+                box.setBackgroundResource(etCode.hasFocus() && i == active
+                        ? R.drawable.bg_code_box_active : R.drawable.bg_code_box);
+            }
+        };
+        etCode.addTextChangedListener(new android.text.TextWatcher() {
+            @Override public void beforeTextChanged(CharSequence s, int st, int c, int a) {}
+            @Override public void onTextChanged(CharSequence s, int st, int b, int c) {}
+            @Override public void afterTextChanged(android.text.Editable s) { renderCodeBoxes.run(); }
+        });
+        etCode.setOnFocusChangeListener((v, hasFocus) -> renderCodeBoxes.run());
+        etCode.setFilters(new android.text.InputFilter[] {
+                new android.text.InputFilter.AllCaps(),
+                new android.text.InputFilter.LengthFilter(6)
+        });
+        renderCodeBoxes.run();
     }
 }

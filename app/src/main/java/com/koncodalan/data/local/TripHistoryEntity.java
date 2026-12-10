@@ -23,4 +23,5 @@ public class TripHistoryEntity {
     public String vehicleType;
     public int hazardCount;
     public String aiDebriefJson;
+    public String routeTraceJson;
 }

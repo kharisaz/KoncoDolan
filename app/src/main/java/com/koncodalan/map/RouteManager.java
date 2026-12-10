@@ -88,6 +88,10 @@ public class RouteManager {
         StringBuilder sb = new StringBuilder();
         for (int i = 0; i < waypoints.size(); i++) {
             GeoPoint p = waypoints.get(i);
+            if (p == null || !Double.isFinite(p.getLatitude()) || !Double.isFinite(p.getLongitude())) {
+                callback.onError("Koordinat rute tidak valid.");
+                return;
+            }
             sb.append(p.getLongitude()).append(",").append(p.getLatitude());
             if (i < waypoints.size() - 1) sb.append(";");
         }
@@ -330,12 +334,16 @@ public class RouteManager {
         for (PlaceResult p : candidates) {
             float minDetour = Float.MAX_VALUE;
             float bestAlong = 0f;
-            for (int i = 0; i < sampled.size(); i++) {
-                GeoPoint rp = sampled.get(i);
-                float d = RoomCodeUtil.distanceMeters(p.getLat(), p.getLng(), rp.getLatitude(), rp.getLongitude());
+            for (int i = 0; i < sampled.size() - 1; i++) {
+                GeoPoint a = sampled.get(i);
+                GeoPoint b = sampled.get(i + 1);
+                float segLen = Math.max(0.001f, cumDist.get(i + 1) - cumDist.get(i));
+                float[] proj = projectPointOntoSegment(p.getLat(), p.getLng(), a, b);
+                float d = proj[0];
+                float t = proj[1];
                 if (d < minDetour) {
                     minDetour = d;
-                    bestAlong = cumDist.get(i);
+                    bestAlong = cumDist.get(i) + (t * segLen);
                 }
             }
             if (minDetour <= maxDetourMeters && bestAlong >= 80f) {
@@ -346,7 +354,7 @@ public class RouteManager {
                         : detourNote;
                 matched.add(new PlaceResult(
                         p.getName(), addr, p.getCategory(), p.getLat(), p.getLng(),
-                        bestAlong, p.getOpeningHours(), p.getBrand(), p.getPhone(), p.getFacilities()));
+                        bestAlong, p.getOpeningHours(), p.getBrand(), p.getPhone(), p.getFacilities(), p.getDescription()));
             }
         }
         matched.sort(Comparator.comparingDouble(PlaceResult::getDistanceMeters));
@@ -467,7 +475,7 @@ public class RouteManager {
                 String phone = extractTag(tags, "phone");
                 List<String> facilities = extractFacilities(tags, hours);
                 results.add(new PlaceResult(name, addr, normCat, lat, lng, dist,
-                        hours, brand, phone, facilities));
+                        hours, brand, phone, facilities, extractTag(tags, "description")));
             }
             results.sort(Comparator.comparingDouble(PlaceResult::getDistanceMeters));
         } catch (Exception ignored) {}
@@ -663,7 +671,7 @@ public class RouteManager {
                 String phone = extractTag(extra, "phone");
                 List<String> facilities = extractFacilities(extra, hours);
                 list.add(new PlaceResult(shortName, address, category, lat, lng, dist,
-                        hours, brand, phone, facilities));
+                        hours, brand, phone, facilities, extractTag(extra, "description")));
             } catch (Exception ignored) {}
         }
         list.sort(Comparator.comparingDouble(PlaceResult::getDistanceMeters));
@@ -719,7 +727,13 @@ public class RouteManager {
                                 addr.append(state);
                             }
                             float dist = RoomCodeUtil.distanceMeters(nearLat, nearLng, lat, lng);
-                            list.add(new PlaceResult(name, addr.toString(), "PLACE", lat, lng, dist));
+                            String description = extractTag(props, "description");
+                            String type = extractTag(props, "osm_value");
+                            if (description.isEmpty() && !type.isEmpty() && !"yes".equals(type)) {
+                                description = "Jenis tempat: " + type.replace('_', ' ');
+                            }
+                            list.add(new PlaceResult(name, addr.toString(), "PLACE", lat, lng, dist,
+                                    "", "", "", null, description));
                         }
                     }
                     callback.onPlacesFound(list);
@@ -803,7 +817,7 @@ public class RouteManager {
      * Menghindari pin menumpuk pada koordinat yang hampir sama (< 35 m)
      * agar titik POI tampil lengkap, menyebar & merata di peta, sambil selalu menjaga titik terdekat di indeks 0.
      */
-    private List<PlaceResult> deduplicateAndSpread(List<PlaceResult> sortedByDist, int maxCount) {
+    public static List<PlaceResult> deduplicateAndSpread(List<PlaceResult> sortedByDist, int maxCount) {
         List<PlaceResult> picked = new ArrayList<>();
         for (PlaceResult candidate : sortedByDist) {
             boolean tooClose = false;
@@ -878,6 +892,14 @@ public class RouteManager {
     }
 
     private static float distanceToSegmentMeters(double lat, double lng, GeoPoint a, GeoPoint b) {
+        return projectPointOntoSegment(lat, lng, a, b)[0];
+    }
+
+    /**
+     * Memproyeksikan titik (lat, lng) ke segmen [a, b].
+     * Mengembalikan array {jarakMeter, tFraksiDalamSegmen[0..1]}.
+     */
+    private static float[] projectPointOntoSegment(double lat, double lng, GeoPoint a, GeoPoint b) {
         double cosLat = Math.cos(Math.toRadians(lat));
         double metersPerDegLat = 111_320.0;
         double metersPerDegLng = 111_320.0 * Math.max(0.01, cosLat);
@@ -891,12 +913,12 @@ public class RouteManager {
         double dy = by - ay;
         double lenSq = dx * dx + dy * dy;
         if (lenSq < 1e-6) {
-            return (float) Math.hypot(ax, ay);
+            return new float[]{(float) Math.hypot(ax, ay), 0f};
         }
         double t = Math.max(0.0, Math.min(1.0, -(ax * dx + ay * dy) / lenSq));
         double projX = ax + t * dx;
         double projY = ay + t * dy;
-        return (float) Math.hypot(projX, projY);
+        return new float[]{(float) Math.hypot(projX, projY), (float) t};
     }
 
     public static List<RouteStep> extractRouteSteps(JsonObject route) {
@@ -948,10 +970,14 @@ public class RouteManager {
             JsonObject step = steps.size() > 1 ? steps.get(1).getAsJsonObject() : steps.get(0).getAsJsonObject();
             double firstLegDist = steps.get(0).getAsJsonObject().has("distance")
                     ? steps.get(0).getAsJsonObject().get("distance").getAsDouble() : 0.0;
-            String roadName = step.has("name") ? step.get("name").getAsString().trim() : "";
-            JsonObject maneuver = step.getAsJsonObject("maneuver");
-            String type = maneuver != null && maneuver.has("type") ? maneuver.get("type").getAsString() : "";
-            String modifier = maneuver != null && maneuver.has("modifier") ? maneuver.get("modifier").getAsString() : "";
+            String roadName = (step.has("name") && !step.get("name").isJsonNull())
+                    ? step.get("name").getAsString().trim() : "";
+            JsonObject maneuver = (step.has("maneuver") && step.get("maneuver").isJsonObject())
+                    ? step.getAsJsonObject("maneuver") : null;
+            String type = (maneuver != null && maneuver.has("type") && !maneuver.get("type").isJsonNull())
+                    ? maneuver.get("type").getAsString() : "";
+            String modifier = (maneuver != null && maneuver.has("modifier") && !maneuver.get("modifier").isJsonNull())
+                    ? maneuver.get("modifier").getAsString() : "";
 
             String actionLabel = translateManeuver(type, modifier);
             String distStr = firstLegDist > 15 ? (" • " + RoomCodeUtil.formatDistance((float) firstLegDist)) : "";

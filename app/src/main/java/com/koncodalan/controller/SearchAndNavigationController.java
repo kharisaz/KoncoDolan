@@ -151,10 +151,7 @@ public class SearchAndNavigationController {
         binding.btnPlaceShare.setOnClickListener(v -> shareCurrentPreviewPlace());
         binding.btnPlaceViewAll.setOnClickListener(v -> openPlaceListSheet());
         binding.btnPlaceShowRoute.setOnClickListener(v -> confirmShowRouteForPreviewPlace());
-        binding.btnPlaceStartConvoy.setOnClickListener(v -> {
-            PlaceResult picked = host.getViewModel().getPreviewPlace();
-            host.requireAuthThen(() -> host.openCreateConvoySheet(picked));
-        });
+
 
         binding.btnCloseRoutePreview.setOnClickListener(v -> cancelPlaceAndRoutePreview());
         binding.btnStartSoloNav.setOnClickListener(v -> startSoloNavigation());
@@ -232,7 +229,11 @@ public class SearchAndNavigationController {
         }
     }
 
+    private int poiRequest;
+
     public void searchNearestSoloPoi(String category) {
+        hideSearchSuggestionsAndKeyboard();
+        int request = ++poiRequest;
         updateQuickPoiChipVisuals(category);
         host.getViewModel().setSearchLoading(true);
         final boolean[] firstDelivery = {true};
@@ -241,6 +242,7 @@ public class SearchAndNavigationController {
                 new RouteManager.PlaceListCallback() {
                     @Override
                     public void onPlacesFound(List<PlaceResult> places) {
+                        if (request != poiRequest) return;
                         host.getViewModel().setSearchLoading(false);
                         if (host.isUiDestroyed() || host.getViewModel().getActiveRoomCode() != null) return;
                         if (firstDelivery[0]
@@ -252,6 +254,7 @@ public class SearchAndNavigationController {
 
                     @Override
                     public void onError(String message) {
+                        if (request != poiRequest) return;
                         host.getViewModel().setSearchLoading(false);
                         if (host.isUiDestroyed()) return;
                         host.showQuickNotice(message);
@@ -303,7 +306,7 @@ public class SearchAndNavigationController {
         PlaceResult p = vm.getPreviewPlace();
         if (p == null) return;
         List<PlaceResult> all = vm.getPreviewAlternatives();
-        boolean isNearest = (!all.isEmpty() && all.get(0) == p);
+        boolean isNearest = (all.size() > 1 && all.get(0) == p);
 
         String catLabel = "PLACE".equals(p.getCategory()) ? "Lokasi"
                 : RouteManager.categoryDisplayLabel(p.getCategory());
@@ -315,24 +318,28 @@ public class SearchAndNavigationController {
         if (binding.tvPlacePreviewCatBadge != null) {
             binding.tvPlacePreviewMeta.setText((isNearest ? "Terdekat • " : "") + distText + " (±" + estMin + " mnt)");
             binding.tvPlacePreviewCatBadge.setText(catLabel);
+            binding.tvPlacePreviewCatBadge.setVisibility("PLACE".equals(p.getCategory()) ? View.GONE : View.VISIBLE);
         } else {
             binding.tvPlacePreviewMeta.setText(nearestPrefix + catLabel + " • " + distText + " (±" + estMin + " mnt)");
         }
         binding.tvPlacePreviewAddress.setText(p.getAddress());
 
         List<String> detailParts = new ArrayList<>();
-        if (!p.getOpeningHours().isEmpty()) detailParts.add(p.getOpeningHours());
-        if (!p.getBrand().isEmpty() && !p.getName().toLowerCase().contains(p.getBrand().toLowerCase())) {
-            detailParts.add(p.getBrand());
+        if (!p.getDescription().isEmpty()) detailParts.add(p.getDescription());
+        if (!p.getPhone().isEmpty()) detailParts.add("Telepon: " + p.getPhone());
+        if (!p.getOpeningHours().isEmpty()) detailParts.add("Jam buka: " + p.getOpeningHours());
+        if (!p.getBrand().isEmpty() && !p.getName().toLowerCase(Locale.ROOT).contains(p.getBrand().toLowerCase(Locale.ROOT))) {
+            detailParts.add("Merek: " + p.getBrand());
         }
         if (!p.getFacilities().isEmpty()) {
-            detailParts.add(String.join(" • ", p.getFacilities()));
+            detailParts.add("Fasilitas: " + String.join(", ", p.getFacilities()));
         }
         if (!detailParts.isEmpty()) {
             binding.tvPlacePreviewDetails.setVisibility(View.VISIBLE);
-            binding.tvPlacePreviewDetails.setText(String.join("  •  ", detailParts));
+            binding.tvPlacePreviewDetails.setText(String.join("\n", detailParts));
         } else {
-            binding.tvPlacePreviewDetails.setVisibility(View.GONE);
+            binding.tvPlacePreviewDetails.setVisibility(View.VISIBLE);
+            binding.tvPlacePreviewDetails.setText("Belum ada keterangan tambahan dari OpenStreetMap.");
         }
 
         boolean isFav = host.getPrefsManager().isFavoritePlace(p);
@@ -420,7 +427,7 @@ public class SearchAndNavigationController {
                 vm.setSearchLoading(false);
                 if (host.isUiDestroyed() || vm.getActiveRoomCode() != null) return;
                 vm.setLastRouteMetrics(distanceKm, durationMin, routePoints);
-                vm.setNextTurnInstruction(nextTurn);
+                applyInitialNextTurn(vm, nextTurn);
                 host.getMapHelper().drawRoute(routePoints);
                 host.updateTelemetryPill();
 
@@ -548,7 +555,7 @@ public class SearchAndNavigationController {
                                      double durationMin, String nextTurn) {
                 if (host.isUiDestroyed()) return;
                 vm.setLastRouteMetrics(distanceKm, durationMin, routePoints);
-                vm.setNextTurnInstruction(nextTurn);
+                applyInitialNextTurn(vm, nextTurn);
                 host.updateTelemetryPill();
                 if (transitStops != null && !transitStops.isEmpty()) {
                     List<List<GeoPoint>> legs = RouteManager.splitRouteAtStop(routePoints, transitStops.get(0));
@@ -602,6 +609,22 @@ public class SearchAndNavigationController {
 
     public void resetTurnTracker() {
         turnByTurnTracker.reset();
+    }
+
+    private void applyInitialNextTurn(ConvoyViewModel vm, @Nullable String nextTurn) {
+        if (nextTurn == null || nextTurn.trim().isEmpty()) {
+            vm.setNextTurnDetail("", "");
+            vm.setNextTurnInstruction("");
+            return;
+        }
+        int sep = nextTurn.lastIndexOf(" • ");
+        if (sep > 0 && sep + 3 < nextTurn.length()) {
+            vm.setNextTurnDetail(nextTurn.substring(sep + 3).trim(), "");
+            vm.setNextTurnInstruction(nextTurn.substring(0, sep).trim());
+        } else {
+            vm.setNextTurnDetail("", "");
+            vm.setNextTurnInstruction(nextTurn.trim());
+        }
     }
 
     private void updateQuickPoiChipVisuals(@Nullable String activeCategory) {

@@ -84,31 +84,43 @@
         android:gravity="center_vertical"
         android:orientation="horizontal">
 
-        <com.google.android.material.textfield.TextInputLayout
-            style="@style/Widget.Material3.TextInputLayout.OutlinedBox"
+        <!-- Input kode room per kotak (6 blok) — EditText transparan di atas kotak -->
+        <FrameLayout
             android:layout_width="0dp"
-            android:layout_height="wrap_content"
+            android:layout_height="54dp"
             android:layout_marginEnd="8dp"
-            android:layout_weight="1"
-            android:hint="Kode Room (6 karakter)"
-            app:boxCornerRadiusBottomEnd="16dp"
-            app:boxCornerRadiusBottomStart="16dp"
-            app:boxCornerRadiusTopEnd="16dp"
-            app:boxCornerRadiusTopStart="16dp">
+            android:layout_weight="1">
 
-            <com.google.android.material.textfield.TextInputEditText
+            <LinearLayout
+                android:id="@+id/layoutJoinCodeBoxes"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:orientation="horizontal">
+
+                <TextView style="@style/JoinCodeBox" />
+                <TextView style="@style/JoinCodeBox" />
+                <TextView style="@style/JoinCodeBox" />
+                <TextView style="@style/JoinCodeBox" />
+                <TextView style="@style/JoinCodeBox" />
+                <TextView style="@style/JoinCodeBox" />
+            </LinearLayout>
+
+            <EditText
                 android:id="@+id/etJoinRoomCode"
                 android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:gravity="center"
-                android:inputType="textCapCharacters|textNoSuggestions"
-                android:letterSpacing="0.22"
-                android:maxLength="8"
+                android:layout_height="match_parent"
+                android:background="@null"
+                android:contentDescription="Kode Room 6 karakter"
+                android:cursorVisible="false"
+                android:digits="ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789"
+                android:imeOptions="actionDone"
+                android:importantForAutofill="no"
+                android:inputType="textCapCharacters|textNoSuggestions|textVisiblePassword"
+                android:maxLength="6"
                 android:maxLines="1"
-                android:textColor="@color/text_primary"
-                android:textSize="20sp"
-                android:textStyle="bold" />
-        </com.google.android.material.textfield.TextInputLayout>
+                android:textColor="@android:color/transparent"
+                android:textIsSelectable="false" />
+        </FrameLayout>
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/btnPasteCode"

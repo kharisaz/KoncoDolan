@@ -111,6 +111,9 @@ public class SosAndSensorController {
         float speedKmh = Math.max(0f, loc.getSpeed() * 3.6f);
 
         vm.setLastLocation(lat, lng);
+        if (!loc.hasAccuracy() || loc.getAccuracy() <= Constants.MAX_VALID_GPS_ACCURACY_METERS) {
+            vm.recordTripLocation(lat, lng);
+        }
         if (loc.hasAccuracy()) vm.setLastGpsAccuracyMeters(loc.getAccuracy());
         vm.setGpsWeak(loc.hasAccuracy() && loc.getAccuracy() > Constants.MAX_VALID_GPS_ACCURACY_METERS);
         vm.updateSpeedForDrivingMode(speedKmh, host.getPrefsManager().isAutoDrivingModeEnabled());

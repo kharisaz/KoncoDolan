@@ -75,15 +75,7 @@ public class RouteTraceView extends View {
     public void setRoutePoints(@Nullable List<GeoPoint> points) {
         routePoints.clear();
         if (points != null && points.size() >= 2) {
-            // Downsample maks 64 titik agar rendering PNG tetap halus & ringan
-            int step = Math.max(1, points.size() / 64);
-            for (int i = 0; i < points.size(); i += step) {
-                routePoints.add(points.get(i));
-            }
-            GeoPoint last = points.get(points.size() - 1);
-            if (routePoints.get(routePoints.size() - 1) != last) {
-                routePoints.add(last);
-            }
+            routePoints.addAll(points);
         }
         invalidate();
     }
@@ -133,7 +125,7 @@ public class RouteTraceView extends View {
                 GeoPoint p = routePoints.get(i);
                 float x = offsetX + (float) ((p.getLongitude() - minLng) * scale);
                 float y = offsetY + (float) ((maxLat - p.getLatitude()) * scale);
-                routePath.quadTo(prevX, prevY, (prevX + x) * 0.5f, (prevY + y) * 0.5f);
+                routePath.lineTo(x, y);
                 prevX = x;
                 prevY = y;
             }
@@ -141,27 +133,16 @@ public class RouteTraceView extends View {
             endY = prevY;
             routePath.lineTo(endX, endY);
         } else {
-            // Siluet touring melengkung elegan (skala dari SVG konsep Layar 18: 300x175)
-            float sx = drawW / 246f;
-            float sy = drawH / 117f;
             startX = padX;
-            startY = padTop + 117f * sy;
-            endX = padX + 246f * sx;
+            startY = padTop + drawH;
+            endX = padX + drawW;
             endY = padTop;
-
             routePath.moveTo(startX, startY);
-            routePath.cubicTo(
-                    padX + 40f * sx, padTop + 112f * sy,
-                    padX + 54f * sx, padTop + 67f * sy,
-                    padX + 100f * sx, padTop + 72f * sy);
-            routePath.cubicTo(
-                    padX + 144f * sx, padTop + 77f * sy,
-                    padX + 157f * sx, padTop + 24f * sy,
-                    padX + 196f * sx, padTop + 34f * sy);
-            routePath.cubicTo(
-                    padX + 226f * sx, padTop + 42f * sy,
-                    padX + 232f * sx, padTop + 6f * sy,
-                    endX, endY);
+            routePath.cubicTo(padX + drawW * .23f, startY,
+                    padX + drawW * .17f, padTop + drawH * .38f,
+                    padX + drawW * .48f, padTop + drawH * .48f);
+            routePath.cubicTo(padX + drawW * .78f, padTop + drawH * .58f,
+                    padX + drawW * .68f, padTop + drawH * .12f, endX, endY);
         }
 
         canvas.drawPath(routePath, glowPaint);

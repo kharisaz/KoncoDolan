@@ -67,6 +67,39 @@ public class RiderRosterSheet extends BottomSheetDialogFragment {
         this.separationThresholdMeters = Math.max(250f, separationThresholdMeters);
         this.pendingTransit = pendingTransit;
         this.activeTransitsSummary = activeTransitsSummary != null ? activeTransitsSummary : "";
+        if (getView() != null) renderTransitContext(getView());
+    }
+
+    private void renderTransitContext(View view) {
+        TextView tabTransit = view.findViewById(R.id.tabRosterTransit);
+        TextView tvActiveTransits = view.findViewById(R.id.tvRosterActiveTransits);
+        if (tabTransit != null) {
+            tabTransit.setText(pendingTransit != null ? "Singgah (1 baru)" : "Singgah");
+        }
+        if (tvActiveTransits != null) {
+            tvActiveTransits.setText(!activeTransitsSummary.isEmpty()
+                    ? ("Titik singgah disetujui:\n• " + activeTransitsSummary.replace(", ", "\n• "))
+                    : "Belum ada titik singgah aktif.");
+        }
+        // Screen 11: Kartu persetujuan singgah langsung di atas roster
+        View cardPending = view.findViewById(R.id.cardRosterPendingTransit);
+        cardPending.setVisibility(pendingTransit == null ? View.GONE : View.VISIBLE);
+        if (pendingTransit != null) {
+            ((TextView) view.findViewById(R.id.tvRosterPendingTitle))
+                    .setText("Usulan Singgah • " + pendingTransit.getName());
+            ((TextView) view.findViewById(R.id.tvRosterPendingSub))
+                    .setText("Diajukan " + pendingTransit.getRequestedByName() + " (" + pendingTransit.getCategory() + ")");
+            View approvalBtns = view.findViewById(R.id.layoutRosterApprovalButtons);
+            if (approvalBtns != null) approvalBtns.setVisibility(amIHost ? View.VISIBLE : View.GONE);
+            view.findViewById(R.id.btnRosterApproveTransit).setOnClickListener(v -> {
+                if (listener != null) listener.onTransitDecision(pendingTransit, true);
+                dismiss();
+            });
+            view.findViewById(R.id.btnRosterRejectTransit).setOnClickListener(v -> {
+                if (listener != null) listener.onTransitDecision(pendingTransit, false);
+                dismiss();
+            });
+        }
     }
 
     @Nullable
@@ -88,16 +121,7 @@ public class RiderRosterSheet extends BottomSheetDialogFragment {
         TextView tabTransit = view.findViewById(R.id.tabRosterTransit);
         RecyclerView rv = view.findViewById(R.id.rvRiderRoster);
         View layoutTransitTab = view.findViewById(R.id.layoutRosterTransitTab);
-        TextView tvActiveTransits = view.findViewById(R.id.tvRosterActiveTransits);
         if (tabMembers != null) tabMembers.setText("Rombongan (" + members.size() + ")");
-        if (tabTransit != null) {
-            tabTransit.setText(pendingTransit != null ? "Singgah (1 baru)" : "Singgah");
-        }
-        if (tvActiveTransits != null) {
-            tvActiveTransits.setText(!activeTransitsSummary.isEmpty()
-                    ? ("Titik singgah disetujui:\n• " + activeTransitsSummary.replace(", ", "\n• "))
-                    : "Belum ada titik singgah aktif.");
-        }
         View btnOpenTransit = view.findViewById(R.id.btnRosterOpenTransitPicker);
         if (btnOpenTransit != null) {
             btnOpenTransit.setOnClickListener(v -> {
@@ -106,25 +130,7 @@ public class RiderRosterSheet extends BottomSheetDialogFragment {
             });
         }
 
-        // Screen 11: Kartu persetujuan singgah langsung di atas roster
-        View cardPending = view.findViewById(R.id.cardRosterPendingTransit);
-        if (cardPending != null && pendingTransit != null) {
-            cardPending.setVisibility(View.VISIBLE);
-            ((TextView) view.findViewById(R.id.tvRosterPendingTitle))
-                    .setText("Usulan Singgah • " + pendingTransit.getName());
-            ((TextView) view.findViewById(R.id.tvRosterPendingSub))
-                    .setText("Diajukan " + pendingTransit.getRequestedByName() + " (" + pendingTransit.getCategory() + ")");
-            View approvalBtns = view.findViewById(R.id.layoutRosterApprovalButtons);
-            if (approvalBtns != null) approvalBtns.setVisibility(amIHost ? View.VISIBLE : View.GONE);
-            view.findViewById(R.id.btnRosterApproveTransit).setOnClickListener(v -> {
-                if (listener != null) listener.onTransitDecision(pendingTransit, true);
-                dismiss();
-            });
-            view.findViewById(R.id.btnRosterRejectTransit).setOnClickListener(v -> {
-                if (listener != null) listener.onTransitDecision(pendingTransit, false);
-                dismiss();
-            });
-        }
+        renderTransitContext(view);
 
         int activeColor = ContextCompat.getColor(requireContext(), R.color.primary);
         int inactiveColor = ContextCompat.getColor(requireContext(), R.color.text_secondary);
@@ -242,6 +248,11 @@ public class RiderRosterSheet extends BottomSheetDialogFragment {
                     ContextCompat.getColorStateList(ctx, badgeBg));
             h.tvStatus.setTextColor(ContextCompat.getColor(ctx, badgeText));
 
+            View actions = (View) h.btnFocus.getParent();
+            actions.setVisibility(View.GONE);
+            h.itemView.setOnClickListener(v -> actions.setVisibility(
+                    actions.getVisibility() == View.VISIBLE ? View.GONE : View.VISIBLE));
+
             h.btnFocus.setOnClickListener(v -> {
                 if (listener != null) listener.onFocusMember(m);
                 dismiss();
@@ -285,10 +296,12 @@ public class RiderRosterSheet extends BottomSheetDialogFragment {
     }
 
     private String extractInitials(String name) {
-        String[] parts = name.trim().split("\\s+");
+        if (name == null || name.trim().isEmpty()) return "R";
+        String clean = name.trim();
+        String[] parts = clean.split("\\s+");
         if (parts.length >= 2) {
             return ("" + parts[0].charAt(0) + parts[1].charAt(0)).toUpperCase(Locale.US);
         }
-        return name.substring(0, Math.min(2, name.length())).toUpperCase(Locale.US);
+        return clean.substring(0, Math.min(2, clean.length())).toUpperCase(Locale.US);
     }
 }

@@ -201,9 +201,12 @@ public class SettingsBottomSheet extends BottomSheetDialogFragment {
                 .setMessage("Nomor ini menerima tautan lokasi Google Maps saat tombol darurat SOS aktif.")
                 .setView(box)
                 .setPositiveButton("Simpan", (d, w) -> {
-                    prefs.setEmergencyContact(etName.getText().toString(), etPhone.getText().toString());
+                    String phone = etPhone.getText().toString().trim();
+                    prefs.setEmergencyContact(etName.getText().toString(), phone);
                     refreshEmergencyLabel(prefs, tvValue);
-                    Toast.makeText(getContext(), "Kontak darurat disimpan", Toast.LENGTH_SHORT).show();
+                    Toast.makeText(getContext(),
+                            phone.isEmpty() ? "Kontak darurat dihapus" : "Kontak darurat disimpan",
+                            Toast.LENGTH_SHORT).show();
                 })
                 .setNegativeButton(R.string.action_cancel, null)
                 .show();

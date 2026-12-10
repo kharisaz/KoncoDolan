@@ -56,8 +56,8 @@ public class AiCopilotBottomSheet extends BottomSheetDialogFragment {
         EditText etPrompt = view.findViewById(R.id.etAiPrompt);
 
         view.findViewById(R.id.btnCloseAiSheet).setOnClickListener(v -> dismiss());
-        view.findViewById(R.id.btnAiPreset1).setOnClickListener(v -> submit("Bagaimana cuaca di tujuan sekarang?"));
-        view.findViewById(R.id.btnAiPreset2).setOnClickListener(v -> submit("Siapa yang paling belakang dan berapa jarak sweeper?"));
+        view.findViewById(R.id.btnAiPreset1).setOnClickListener(v -> submit("Cuaca di tujuan?"));
+        view.findViewById(R.id.btnAiPreset2).setOnClickListener(v -> submit("Jarak sweeper?"));
         view.findViewById(R.id.btnAiPreset3).setOnClickListener(v -> submit("Cari masjid terdekat"));
         View btnPreset4 = view.findViewById(R.id.btnAiPreset4);
         if (btnPreset4 != null) {

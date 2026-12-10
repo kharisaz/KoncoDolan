@@ -50,8 +50,8 @@
     <string name="banner_ai_loading">AI Co-Pilot sedang memproses…</string>
     <string name="banner_gps_weak">Mencari sinyal GPS akurat…</string>
     <string name="banner_host_offline">Host terputus &gt; 2 menit • Ketuk untuk ambil alih Host</string>
-    <string name="banner_simulation_mode">MODE SIMULASI OFFLINE — Data lokal</string>
-    <string name="btn_open_demo_panel">Panel Demo</string>
+    <string name="banner_simulation_mode">MODE SIMULASI</string>
+    <string name="btn_open_demo_panel">Panel Demo ⚙</string>
 
     <!-- Pesan Cepat 1-Ketuk -->
     <string name="quick_wait">Tunggu aku</string>
@@ -91,12 +91,12 @@
     <string name="search_suggestions_header">Saran lokasi</string>
     <string name="search_favorites_recent">Favorit &amp; Terakhir Dicari</string>
     <string name="lagging_banner_default">Anggota terpisah dari rombongan</string>
-    <string name="btn_wait_spbu_ahead">Tunggu SPBU Depan</string>
+    <string name="btn_wait_spbu_ahead">Tunggu di SPBU</string>
     <string name="btn_catch_up_route">Rute Susul</string>
     <string name="btn_focus_menu">Menu</string>
-    <string name="btn_walkie_talkie">Tahan Radio</string>
+    <string name="btn_walkie_talkie">Walkie-Talkie</string>
     <string name="cd_walkie_talkie">Tahan untuk merekam klip suara Walkie-Talkie ke seluruh anggota konvoi</string>
-    <string name="btn_convoy_menu">Menu Konvoi &amp; Keluar</string>
+    <string name="btn_convoy_menu">Menu Konvoi</string>
     <string name="btn_show_tools">Tampilkan Alat</string>
     <string name="cd_expand_focus_tools">Tampilkan alat konvoi</string>
     <string name="settings_auto_driving_mode">Mode fokus berkendara otomatis (&gt; 20 km/j)</string>
@@ -104,4 +104,10 @@
     <string name="settings_section_privacy">Privasi &amp; Data Lokal</string>
     <string name="settings_clear_location_cache">Hapus Cache Lokasi Terakhir</string>
     <string name="settings_clear_map_cache">Hapus Cache Peta Offline</string>
+    <string name="story_preview">Pratinjau Story</string>
+    <string name="story_title">Bagikan Story</string>
+    <string name="story_png">Bagikan ke Story (PNG)</string>
+    <string name="story_text">Bagikan Teks</string>
+    <string name="story_back">Kembali</string>
+    <string name="cockpit_copilot">Co-Pilot</string>
 </resources>

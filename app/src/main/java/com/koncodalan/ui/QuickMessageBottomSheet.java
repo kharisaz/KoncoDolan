@@ -28,17 +28,17 @@ public class QuickMessageBottomSheet extends BottomSheetDialogFragment {
         View view = inflater.inflate(R.layout.bottom_sheet_quick_message, container, false);
         view.findViewById(R.id.btnCloseQuickMsg).setOnClickListener(v -> dismiss());
         view.findViewById(R.id.cardQuickWait).setOnClickListener(v ->
-                send("Tunggu sebentar, saya agak tertinggal di belakang!"));
+                send("Tunggu saya."));
         view.findViewById(R.id.cardQuickFuel).setOnClickListener(v ->
-                send("Bensin mulai tipis, mohon cari SPBU terdekat."));
+                send("BBM menipis."));
         view.findViewById(R.id.cardQuickRest).setOnClickListener(v ->
-                send("Usul istirahat sebentar di titik singgah terdekat."));
+                send("Usul istirahat."));
         view.findViewById(R.id.cardQuickGo).setOnClickListener(v ->
-                send("Posisi aman, rombongan siap lanjut jalan!"));
+                send("Siap lanjut."));
         view.findViewById(R.id.cardQuickPullOver).setOnClickListener(v ->
-                send("Saya menepi dulu, ada kendala kendaraan."));
+                send("Saya menepi."));
         view.findViewById(R.id.cardQuickRaincoat).setOnClickListener(v ->
-                send("Berhenti sebentar, mau pakai jas hujan."));
+                send("Pakai jas hujan dulu."));
         return view;
     }
 

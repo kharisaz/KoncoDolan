@@ -70,7 +70,6 @@ public class PlaceListBottomSheet extends BottomSheetDialogFragment {
             boolean isNearest = (position == 0);
             h.tvName.setText(p.getName());
             h.tvNearest.setVisibility(isNearest ? View.VISIBLE : View.GONE);
-            if (h.tvNumber != null) h.tvNumber.setText(String.valueOf(position + 1));
             if (h.tvDistance != null) {
                 h.tvDistance.setText(RoomCodeUtil.formatDistance(p.getDistanceMeters()));
                 h.tvDistance.setTextColor(androidx.core.content.ContextCompat.getColor(ctx,
@@ -82,11 +81,13 @@ public class PlaceListBottomSheet extends BottomSheetDialogFragment {
                 h.cardRow.setStrokeColor(androidx.core.content.ContextCompat.getColor(ctx,
                         isNearest ? R.color.primary : R.color.stroke_subtle));
             }
-            if (h.cardIndex != null && h.tvNumber != null) {
-                h.cardIndex.setCardBackgroundColor(androidx.core.content.ContextCompat.getColor(ctx,
-                        isNearest ? R.color.primary : R.color.accent_container));
-                h.tvNumber.setTextColor(androidx.core.content.ContextCompat.getColor(ctx,
-                        isNearest ? R.color.on_primary_btn : R.color.accent));
+            if (h.cardIndex != null && h.ivCategory != null) {
+                int catColor = PoiCategoryStyle.color(p.getCategory());
+                h.ivCategory.setImageResource(PoiCategoryStyle.iconRes(p.getCategory()));
+                h.cardIndex.setCardBackgroundColor(isNearest
+                        ? catColor
+                        : androidx.core.graphics.ColorUtils.setAlphaComponent(catColor, 36));
+                h.ivCategory.setColorFilter(isNearest ? android.graphics.Color.WHITE : catColor);
             }
 
             int estMin = Math.max(1, Math.round((p.getDistanceMeters() / 1000f) / 30f * 60f));
@@ -95,7 +96,7 @@ public class PlaceListBottomSheet extends BottomSheetDialogFragment {
             if (!p.getOpeningHours().isEmpty()) {
                 meta.append(" • ").append(p.getOpeningHours());
             }
-            if (!p.getBrand().isEmpty() && !p.getName().toLowerCase().contains(p.getBrand().toLowerCase())) {
+            if (!p.getBrand().isEmpty() && !p.getName().toLowerCase(java.util.Locale.ROOT).contains(p.getBrand().toLowerCase(java.util.Locale.ROOT))) {
                 meta.append(" • ").append(p.getBrand());
             }
             h.tvMeta.setText(meta.toString());
@@ -121,13 +122,14 @@ public class PlaceListBottomSheet extends BottomSheetDialogFragment {
 
         class Holder extends RecyclerView.ViewHolder {
             com.google.android.material.card.MaterialCardView cardRow, cardIndex;
-            TextView tvNumber, tvName, tvNearest, tvMeta, tvAddress, tvFacilities, tvDistance;
+            TextView tvName, tvNearest, tvMeta, tvAddress, tvFacilities, tvDistance;
+            android.widget.ImageView ivCategory;
 
             Holder(@NonNull View v) {
                 super(v);
+                ivCategory = v.findViewById(R.id.ivPlaceRowCategory);
                 cardRow = v.findViewById(R.id.cardPlaceRow);
                 cardIndex = v.findViewById(R.id.cardPlaceRowIndex);
-                tvNumber = v.findViewById(R.id.tvPlaceRowNumber);
                 tvName = v.findViewById(R.id.tvPlaceRowName);
                 tvNearest = v.findViewById(R.id.tvPlaceRowNearestBadge);
                 tvMeta = v.findViewById(R.id.tvPlaceRowMeta);

@@ -424,3 +424,106 @@ test("createRateLimiter handles async store rejection gracefully without crashin
     await new Promise((r) => server.close(r));
   }
 });
+
+test("malformed JSON returns 400, oversized body returns 413, and X-Powered-By is hidden", async () => {
+  const testApp = createApp({
+    authMiddleware: createAuthMiddleware({ requireAuth: false }),
+    preAuthRateLimiter: createRateLimiter({ maxRequests: 20, windowMs: 60_000 }),
+    rateLimiter: createRateLimiter({ maxRequests: 20, windowMs: 60_000 }),
+  });
+  const { server, baseUrl } = await startTestServer(testApp);
+  try {
+    const healthRes = await fetch(`${baseUrl}/`);
+    assert.equal(healthRes.headers.get("x-powered-by"), null);
+
+    const badJsonRes = await fetch(`${baseUrl}/ask-copilot`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: "{bad json",
+    });
+    assert.equal(badJsonRes.status, 400);
+
+    const bigPayload = JSON.stringify({ prompt: "a".repeat(40_000) });
+    const tooLargeRes = await fetch(`${baseUrl}/ask-copilot`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: bigPayload,
+    });
+    assert.equal(tooLargeRes.status, 413);
+  } finally {
+    await new Promise((r) => server.close(r));
+  }
+});
+
+test("briefing skips Null Island weather lookup, clamps Infinity, and copilot downgrades SUGGEST_TRANSIT without coords", async () => {
+  let weatherCalled = false;
+  const testApp = createApp({
+    authMiddleware: createAuthMiddleware({ requireAuth: false }),
+    preAuthRateLimiter: createRateLimiter({ maxRequests: 20, windowMs: 60_000 }),
+    rateLimiter: createRateLimiter({ maxRequests: 20, windowMs: 60_000 }),
+    fetchWeather: async () => {
+      weatherCalled = true;
+      return "25°C • Cerah";
+    },
+    callGemini: async (prompt) => {
+      if (prompt.includes("<briefing_data>")) {
+        return { text: JSON.stringify({ headline: "OK", checklist: ["", "   "] }) };
+      }
+      if (prompt.includes("<trip_data>")) {
+        return { text: "[]" };
+      }
+      return {
+        text: JSON.stringify({
+          action_type: "SUGGEST_TRANSIT",
+          category: "SPBU",
+          reply_text: "Coba cari SPBU terdekat.",
+        }),
+      };
+    },
+  });
+  const { server, baseUrl } = await startTestServer(testApp);
+  try {
+    // null & (0,0) must NOT trigger weather lookup
+    const b1 = await fetch(`${baseUrl}/api/convoy-briefing`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ destination_name: "Bromo", dest_lat: null, dest_lng: null, distance_km: "Infinity" }),
+    });
+    assert.equal(b1.status, 200);
+    const b1Data = await b1.json();
+    assert.equal(weatherCalled, false);
+    assert.equal(b1Data.checklist.length, 3); // fell back from empty checklist
+    assert.ok(!b1Data.rest_plan.includes("Infinity"));
+
+    const b2 = await fetch(`${baseUrl}/api/convoy-briefing`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ destination_name: "Bromo", dest_lat: 0, dest_lng: 0 }),
+    });
+    assert.equal(b2.status, 200);
+    assert.equal(weatherCalled, false);
+
+    // Non-object Gemini JSON ("[]") falls back cleanly, Infinity numbers clamped
+    const d1 = await fetch(`${baseUrl}/api/trip-debrief`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ destination_name: "Malang", distance_km: "Infinity", max_speed_kmh: "Infinity" }),
+    });
+    assert.equal(d1.status, 200);
+    const d1Data = await d1.json();
+    assert.ok(!d1Data.summary.includes("Infinity"));
+
+    // SUGGEST_TRANSIT without valid coords must downgrade to NONE (never emit 0,0 transit)
+    const c1 = await fetch(`${baseUrl}/ask-copilot`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ prompt: "cari bensin" }),
+    });
+    assert.equal(c1.status, 200);
+    const c1Data = await c1.json();
+    assert.equal(c1Data.action_type, "NONE");
+    assert.equal(c1Data.suggested_name, "");
+  } finally {
+    await new Promise((r) => server.close(r));
+  }
+});

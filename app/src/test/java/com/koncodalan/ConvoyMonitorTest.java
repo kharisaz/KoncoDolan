@@ -202,4 +202,91 @@ public class ConvoyMonitorTest {
         monitor.evaluateAt("host", t2, 125_000L, listener);
         assertEquals(1, stopCount.get());
     }
+
+    @Test
+    public void hostStopped_doesNotFalseAlarmStoppedMember() {
+        ConvoyMonitor monitor = new ConvoyMonitor();
+        AtomicInteger stopCount = new AtomicInteger();
+        ConvoyMonitor.MonitorListener listener = new ConvoyMonitor.MonitorListener() {
+            @Override public void onMemberSeparated(Member member, float distanceMeters, boolean shouldSuggestTransit) {}
+            @Override public void onMemberStoppedTooLong(Member member) { stopCount.incrementAndGet(); }
+        };
+
+        // Lampu merah / istirahat: Host dan m1 sama-sama berhenti (speed 0) > 2 menit
+        List<Member> t1 = Arrays.asList(
+                makeMember("host", -7.2823, 112.7949, 0f, "OK", 1_000L, true),
+                makeMember("m1", -7.2825, 112.7949, 0f, "OK", 1_000L, true)
+        );
+        List<Member> t2 = Arrays.asList(
+                makeMember("host", -7.2823, 112.7949, 0f, "OK", 150_000L, true),
+                makeMember("m1", -7.2825, 112.7949, 0f, "OK", 150_000L, true)
+        );
+        monitor.evaluateAt("host", t1, 1_000L, listener);
+        monitor.evaluateAt("host", t2, 150_000L, listener);
+        assertEquals("Both stopped at traffic light must not alert", 0, stopCount.get());
+    }
+
+    @Test
+    public void memberRejoinsFormation_resetsTransitSuggestionForNextEpisode() {
+        ConvoyMonitor monitor = new ConvoyMonitor();
+        AtomicInteger transitSuggestions = new AtomicInteger();
+        ConvoyMonitor.MonitorListener listener = new ConvoyMonitor.MonitorListener() {
+            @Override
+            public void onMemberSeparated(Member member, float distanceMeters, boolean shouldSuggestTransit) {
+                if (shouldSuggestTransit) transitSuggestions.incrementAndGet();
+            }
+            @Override public void onMemberStoppedTooLong(Member member) {}
+        };
+
+        // Insiden 1: m1 tertinggal > 1km selama 35s
+        monitor.evaluateAt("host", Arrays.asList(
+                makeMember("host", -7.2800, 112.7949, 45f, "OK", 10_000L, true),
+                makeMember("m1", -7.2950, 112.7949, 40f, "OK", 10_000L, true)
+        ), 10_000L, listener);
+        monitor.evaluateAt("host", Arrays.asList(
+                makeMember("host", -7.2800, 112.7949, 45f, "OK", 45_000L, true),
+                makeMember("m1", -7.2950, 112.7949, 40f, "OK", 45_000L, true)
+        ), 45_000L, listener);
+        assertEquals(1, transitSuggestions.get());
+
+        // m1 berhasil menyusul kembali (< 100m)
+        monitor.evaluateAt("host", Arrays.asList(
+                makeMember("host", -7.2800, 112.7949, 45f, "OK", 80_000L, true),
+                makeMember("m1", -7.2805, 112.7949, 45f, "OK", 80_000L, true)
+        ), 80_000L, listener);
+
+        // Insiden 2: m1 terpisah lagi setelah cooldown -> harus boleh menyarankan transit baru
+        monitor.evaluateAt("host", Arrays.asList(
+                makeMember("host", -7.2800, 112.7949, 45f, "OK", 120_000L, true),
+                makeMember("m1", -7.2950, 112.7949, 40f, "OK", 120_000L, true)
+        ), 120_000L, listener);
+        monitor.evaluateAt("host", Arrays.asList(
+                makeMember("host", -7.2800, 112.7949, 45f, "OK", 160_000L, true),
+                makeMember("m1", -7.2950, 112.7949, 40f, "OK", 160_000L, true)
+        ), 160_000L, listener);
+        assertEquals(2, transitSuggestions.get());
+    }
+
+    @Test
+    public void sosMember_isExcludedFromSeparationAndStoppedAlerts() {
+        ConvoyMonitor monitor = new ConvoyMonitor();
+        AtomicBoolean anyAlert = new AtomicBoolean(false);
+        ConvoyMonitor.MonitorListener listener = new ConvoyMonitor.MonitorListener() {
+            @Override public void onMemberSeparated(Member m, float d, boolean s) { anyAlert.set(true); }
+            @Override public void onMemberStoppedTooLong(Member m) { anyAlert.set(true); }
+            @Override public void onMemberSignalLost(Member m) { anyAlert.set(true); }
+        };
+
+        List<Member> t0 = Arrays.asList(
+                makeMember("host", -7.2800, 112.7949, 45f, "OK", 10_000L, true),
+                makeMember("m1", -7.3000, 112.7949, 0f, "SOS", 10_000L, true)
+        );
+        List<Member> t1 = Arrays.asList(
+                makeMember("host", -7.2800, 112.7949, 45f, "OK", 160_000L, true),
+                makeMember("m1", -7.3000, 112.7949, 0f, "SOS", 160_000L, true)
+        );
+        monitor.evaluateAt("host", t0, 10_000L, listener);
+        monitor.evaluateAt("host", t1, 160_000L, listener);
+        assertFalse("SOS member must not be downgraded to separation/stopped alert", anyAlert.get());
+    }
 }

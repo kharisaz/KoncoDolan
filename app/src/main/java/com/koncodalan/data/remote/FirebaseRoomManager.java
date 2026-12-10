@@ -236,13 +236,15 @@ public class FirebaseRoomManager {
                                                  float speed, float bearing, @Nullable String status,
                                                  @Nullable Runnable onServerAcknowledged) {
         if (roomCode == null || uid == null) return;
+        if (!isValidCoord(lat, lng)) return;
         float safeSpeed = Float.isNaN(speed) || Float.isInfinite(speed)
                 ? 0f : Math.max(0f, Math.min(400f, speed));
+        float safeBearing = Float.isNaN(bearing) || Float.isInfinite(bearing) ? 0f : bearing;
         Map<String, Object> updates = new HashMap<>();
         updates.put("lat", lat);
         updates.put("lng", lng);
         updates.put("speed", safeSpeed);
-        updates.put("bearing", bearing);
+        updates.put("bearing", safeBearing);
         updates.put("online", true);
         if (status != null) {
             updates.put("status", status);
@@ -459,6 +461,7 @@ public class FirebaseRoomManager {
 
     public void reportHazard(String roomCode, Hazard hazard) {
         if (roomCode == null || hazard == null) return;
+        if (!isValidCoord(hazard.getLat(), hazard.getLng())) return;
         String reporterUid = getAuthenticatedUid();
         if (reporterUid == null) return;
         hazard.setReportedByUid(reporterUid);
@@ -492,15 +495,18 @@ public class FirebaseRoomManager {
     }
 
     public void updateRoomStatus(String roomCode, String status) {
+        if (roomCode == null || status == null) return;
         roomsRef.child(roomCode).child("meta").child("status").setValue(status);
     }
 
     public void setSweeper(String roomCode, String sweeperUid) {
+        if (roomCode == null) return;
         roomsRef.child(roomCode).child("meta").child("sweeperUid").setValue(sweeperUid);
     }
 
     public void updateSeparationThreshold(String roomCode, float meters) {
-        roomsRef.child(roomCode).child("meta").child("separationThresholdMeters").setValue(meters);
+        if (roomCode == null || Float.isNaN(meters) || Float.isInfinite(meters)) return;
+        roomsRef.child(roomCode).child("meta").child("separationThresholdMeters").setValue(Math.max(250f, meters));
     }
 
     /**
@@ -539,6 +545,7 @@ public class FirebaseRoomManager {
     }
 
     public void clearTransits(String roomCode) {
+        if (roomCode == null) return;
         roomsRef.child(roomCode).child("transits").removeValue();
     }
 
@@ -580,9 +587,23 @@ public class FirebaseRoomManager {
         return user != null ? user.getUid() : null;
     }
 
+    private static boolean isValidCoord(double lat, double lng) {
+        return Double.isFinite(lat) && Double.isFinite(lng)
+                && lat >= -90.0 && lat <= 90.0 && lng >= -180.0 && lng <= 180.0;
+    }
+
     private void sanitizeMemberForWrite(Member member) {
         if (member == null) return;
         member.setName(sanitizeBoundedText(member.getName(), "Pengendara", 80));
+        if (!isValidCoord(member.getLat(), member.getLng())) {
+            member.setLat(Constants.DEFAULT_LAT);
+            member.setLng(Constants.DEFAULT_LNG);
+        }
+        float spd = member.getSpeed();
+        member.setSpeed(Float.isFinite(spd) ? Math.max(0f, Math.min(400f, spd)) : 0f);
+        if (!Float.isFinite(member.getBearing())) {
+            member.setBearing(0f);
+        }
         if (!"MOTOR".equals(member.getVehicleType()) && !"MOBIL".equals(member.getVehicleType())) {
             member.setVehicleType("MOTOR");
         }

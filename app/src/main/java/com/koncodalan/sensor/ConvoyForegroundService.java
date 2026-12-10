@@ -327,6 +327,8 @@ public class ConvoyForegroundService extends Service {
             if (speedKmh > 5.0f) {
                 myCurrentStatus = Constants.STATUS_OK;
                 stationarySinceMs = 0L;
+            } else if (speedKmh >= 2.0f) {
+                stationarySinceMs = 0L;
             } else if (speedKmh < 1.0f) {
                 if (stationarySinceMs == 0L) {
                     stationarySinceMs = now;

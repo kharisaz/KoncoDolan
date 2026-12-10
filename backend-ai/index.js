@@ -625,18 +625,21 @@ export function parseBriefingJson(rawText, fallback, weatherSummary) {
     let cleaned = String(rawText || "").trim();
     cleaned = cleaned.replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/i, "");
     const obj = JSON.parse(cleaned);
-    const gap = Math.max(200, Math.min(800, Math.round(Number(obj.recommended_gap_meters) || fallback.recommended_gap_meters)));
-    const checklist = Array.isArray(obj.checklist) && obj.checklist.length >= 2
-      ? obj.checklist.slice(0, 3).map((x) => sanitizeInput(String(x || ""), 60))
-      : fallback.checklist;
+    if (!obj || typeof obj !== "object" || Array.isArray(obj)) return fallback;
+    const rawGap = parseFiniteNumber(obj.recommended_gap_meters, fallback.recommended_gap_meters);
+    const gap = Math.max(200, Math.min(800, Math.round(rawGap)));
+    const parsedChecklist = Array.isArray(obj.checklist)
+      ? obj.checklist.map((x) => sanitizeInput(String(x || ""), 60)).filter(Boolean).slice(0, 3)
+      : [];
+    const checklist = parsedChecklist.length >= 2 ? parsedChecklist : fallback.checklist;
     return {
-      headline: sanitizeInput(String(obj.headline || fallback.headline), 90),
+      headline: sanitizeInput(String(obj.headline || fallback.headline), 90) || fallback.headline,
       weather_summary: weatherSummary || fallback.weather_summary,
-      pace_advice: sanitizeInput(String(obj.pace_advice || fallback.pace_advice), 220),
+      pace_advice: sanitizeInput(String(obj.pace_advice || fallback.pace_advice), 220) || fallback.pace_advice,
       recommended_gap_meters: gap,
-      rest_plan: sanitizeInput(String(obj.rest_plan || fallback.rest_plan), 180),
+      rest_plan: sanitizeInput(String(obj.rest_plan || fallback.rest_plan), 180) || fallback.rest_plan,
       checklist,
-      tts_script: sanitizeInput(String(obj.tts_script || fallback.tts_script), 240),
+      tts_script: sanitizeInput(String(obj.tts_script || fallback.tts_script), 240) || fallback.tts_script,
     };
   } catch {
     return fallback;
@@ -709,14 +712,15 @@ export function parseDebriefJson(rawText, fallback) {
     let cleaned = String(rawText || "").trim();
     cleaned = cleaned.replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/i, "");
     const obj = JSON.parse(cleaned);
+    if (!obj || typeof obj !== "object" || Array.isArray(obj)) return fallback;
     return {
-      verdict: sanitizeInput(String(obj.verdict || fallback.verdict), 45),
-      summary: sanitizeInput(String(obj.summary || fallback.summary), 240),
-      pace_note: sanitizeInput(String(obj.pace_note || fallback.pace_note), 180),
-      cohesion_note: sanitizeInput(String(obj.cohesion_note || fallback.cohesion_note), 180),
-      safety_note: sanitizeInput(String(obj.safety_note || fallback.safety_note), 180),
-      role_tip: sanitizeInput(String(obj.role_tip || fallback.role_tip), 180),
-      share_text: sanitizeMultilineInput(String(obj.share_text || fallback.share_text), 500),
+      verdict: sanitizeInput(String(obj.verdict || fallback.verdict), 45) || fallback.verdict,
+      summary: sanitizeInput(String(obj.summary || fallback.summary), 240) || fallback.summary,
+      pace_note: sanitizeInput(String(obj.pace_note || fallback.pace_note), 180) || fallback.pace_note,
+      cohesion_note: sanitizeInput(String(obj.cohesion_note || fallback.cohesion_note), 180) || fallback.cohesion_note,
+      safety_note: sanitizeInput(String(obj.safety_note || fallback.safety_note), 180) || fallback.safety_note,
+      role_tip: sanitizeInput(String(obj.role_tip || fallback.role_tip), 180) || fallback.role_tip,
+      share_text: sanitizeMultilineInput(String(obj.share_text || fallback.share_text), 500) || fallback.share_text,
     };
   } catch {
     return fallback;
@@ -764,6 +768,7 @@ export function detectLocalFallbackIntent(prompt) {
 
 export function createApp(options = {}) {
   const app = express();
+  app.disable("x-powered-by");
   app.set("trust proxy", 1);
 
   const allowedOrigins = Array.isArray(options.allowedOrigins)
@@ -862,7 +867,7 @@ export function createApp(options = {}) {
 
       return res.json({
         reply_text: replyText,
-        action_type: actionType,
+        action_type: actionType === "SUGGEST_TRANSIT" ? "NONE" : actionType,
         suggested_name: "",
         suggested_lat: 0.0,
         suggested_lng: 0.0,
@@ -967,15 +972,15 @@ export function createApp(options = {}) {
     const raw = req.body || {};
     const destName = sanitizeInput(String(raw.destination_name || "Tujuan Konvoi"), 100);
     const vehicleType = String(raw.vehicle_type || "MOTOR").toUpperCase() === "MOBIL" ? "MOBIL" : "MOTOR";
-    const memberCount = Math.max(1, Math.min(50, Number(raw.member_count) || 1));
-    const distanceKm = Math.max(0, Number(raw.distance_km) || 0);
-    const durationMin = Math.max(0, Number(raw.duration_min) || 0);
+    const memberCount = Math.max(1, Math.min(50, Math.round(parseFiniteNumber(raw.member_count, 1))));
+    const distanceKm = Math.max(0, Math.min(50_000, parseFiniteNumber(raw.distance_km, 0)));
+    const durationMin = Math.max(0, Math.min(10_000, parseFiniteNumber(raw.duration_min, 0)));
     const timeOfDay = sanitizeInput(String(raw.time_of_day || "Siang"), 24);
-    const destLat = Number(raw.dest_lat);
-    const destLng = Number(raw.dest_lng);
+    const destLat = parseFiniteNumber(raw.dest_lat, NaN);
+    const destLng = parseFiniteNumber(raw.dest_lng, NaN);
 
     let weatherSummary = "";
-    if (isValidCoord(destLat, destLng)) {
+    if (isValidCoord(destLat, destLng) && !(destLat === 0 && destLng === 0)) {
       try {
         weatherSummary = (await weatherLookup(destLat, destLng)) || "";
       } catch (err) {
@@ -1020,11 +1025,11 @@ export function createApp(options = {}) {
     const destName = sanitizeInput(String(raw.destination_name || "Tujuan"), 100);
     const vehicleType = String(raw.vehicle_type || "MOTOR").toUpperCase() === "MOBIL" ? "MOBIL" : "MOTOR";
     const role = sanitizeInput(String(raw.role || "HOST"), 20).toUpperCase();
-    const memberCount = Math.max(1, Math.min(50, Number(raw.member_count) || 1));
-    const distanceKm = Math.max(0, Number(raw.distance_km) || 0);
-    const durationMin = Math.max(1, Number(raw.duration_min) || 1);
-    const avgSpeed = Math.max(0, Number(raw.avg_speed_kmh) || 0);
-    const maxSpeed = Math.max(0, Number(raw.max_speed_kmh) || 0);
+    const memberCount = Math.max(1, Math.min(50, Math.round(parseFiniteNumber(raw.member_count, 1))));
+    const distanceKm = Math.max(0, Math.min(50_000, parseFiniteNumber(raw.distance_km, 0)));
+    const durationMin = Math.max(1, Math.min(10_000, parseFiniteNumber(raw.duration_min, 1)));
+    const avgSpeed = Math.max(0, Math.min(400, parseFiniteNumber(raw.avg_speed_kmh, 0)));
+    const maxSpeed = Math.max(0, Math.min(400, parseFiniteNumber(raw.max_speed_kmh, 0)));
     const paceScore = Math.max(0, Math.min(100, Math.round(parseFiniteNumber(raw.pace_score, 80))));
     const cohesionScore = Math.max(0, Math.min(100, Math.round(parseFiniteNumber(raw.cohesion_score, 85))));
     const safetyScore = Math.max(0, Math.min(100, Math.round(parseFiniteNumber(raw.safety_score, 90))));
@@ -1079,6 +1084,12 @@ export function createApp(options = {}) {
   app.use((err, _req, res, _next) => {
     if (err && err.message && err.message.includes("CORS")) {
       return res.status(403).json({ error: "Origin tidak diizinkan" });
+    }
+    if (err && (err.type === "entity.too.large" || err.status === 413)) {
+      return res.status(413).json({ error: "Ukuran payload melebihi batas maksimum" });
+    }
+    if (err && (err.type === "entity.parse.failed" || err.status === 400)) {
+      return res.status(400).json({ error: "Format JSON pada body permintaan tidak valid" });
     }
     return res.status(500).json({ error: "Terjadi kesalahan internal server" });
   });

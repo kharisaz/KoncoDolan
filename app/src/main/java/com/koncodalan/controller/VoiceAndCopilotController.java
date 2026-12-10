@@ -139,7 +139,7 @@ public class VoiceAndCopilotController {
                 v.animate().scaleX(1f).scaleY(1f).setDuration(100).start();
                 if (!isFocusButton) {
                     if (binding.tvPttLabel != null) {
-                        binding.tvPttLabel.setText(R.string.btn_ptt_hold);
+                        binding.tvPttLabel.setText(R.string.cockpit_copilot);
                     } else {
                         binding.btnPtt.setText(R.string.btn_ptt_hold);
                     }

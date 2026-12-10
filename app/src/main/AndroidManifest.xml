@@ -72,6 +72,8 @@
             </intent-filter>
         </activity>
 
+        <activity android:name=".ui.StoryPreviewActivity" android:exported="false" />
+
         <activity
             android:name=".ui.HistoryActivity"
             android:exported="false" />

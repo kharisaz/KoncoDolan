@@ -6,6 +6,7 @@ import java.util.List;
 
 @Keep
 public class PlaceResult {
+    private final String description;
     private final String name;
     private final String address;
     private final String category;
@@ -26,6 +27,13 @@ public class PlaceResult {
                        double lat, double lng, float distanceMeters,
                        String openingHours, String brand, String phone,
                        List<String> facilities) {
+        this(name, address, category, lat, lng, distanceMeters, openingHours, brand, phone, facilities, "");
+    }
+
+    public PlaceResult(String name, String address, String category, double lat, double lng,
+                       float distanceMeters, String openingHours, String brand, String phone,
+                       List<String> facilities, String description) {
+        this.description = description;
         this.name = name != null ? name : "Lokasi";
         this.address = address != null ? address : "";
         this.category = category != null ? category : "PLACE";
@@ -38,6 +46,7 @@ public class PlaceResult {
         this.facilities = facilities != null ? new ArrayList<>(facilities) : new ArrayList<>();
     }
 
+    public String getDescription() { return description == null ? "" : description; }
     public String getName() { return name; }
     public String getAddress() { return address; }
     public String getCategory() { return category; }

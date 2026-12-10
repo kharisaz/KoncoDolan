@@ -82,6 +82,7 @@ public class ConvoyViewModel extends ViewModel {
     private final List<String> approvedTransitNames = new ArrayList<>();
     private final List<String> visitedTransitNames = new ArrayList<>();
     private final List<GeoPoint> latestApprovedTransits = new ArrayList<>();
+    private final List<double[]> tripTrack = new ArrayList<>();
     private final List<GeoPoint> lastDrawnRoutePoints = new ArrayList<>();
     private final List<String> recentLogs = new ArrayList<>();
     private boolean lastObservedSosSent = false;
@@ -204,6 +205,7 @@ public class ConvoyViewModel extends ViewModel {
     }
 
     public void startSession(String roomCode, boolean isHost, boolean isSimulation, float separationMeters) {
+        tripTrack.clear();
         this.activeRoomCode = roomCode;
         this.host = isHost;
         this.simulationMode = isSimulation;
@@ -314,6 +316,12 @@ public class ConvoyViewModel extends ViewModel {
             }
         }
 
+        // Susun formasi aktif terurut dari Host agar deteksi celah UI konsisten dengan ConvoyMonitor
+        // (mencegah false alarm pada rombongan panjang yang sebenarnya utuh)
+        java.util.List<Member> activeFormation = new ArrayList<>();
+        if (hostMember != null) {
+            activeFormation.add(hostMember);
+        }
         for (Member m : members) {
             if (Constants.STATUS_SOS.equals(m.getStatus())) {
                 sosName = m.getName();
@@ -323,20 +331,43 @@ public class ConvoyViewModel extends ViewModel {
                 continue;
             }
             if (hostMember != null && !m.getUid().equals(hostMember.getUid())) {
-                float dist = RoomCodeUtil.distanceMeters(
-                        hostMember.getLat(), hostMember.getLng(), m.getLat(), m.getLng());
-                maxSpanMeters = Math.max(maxSpanMeters, dist);
-                if (dist > threshold) {
-                    laggingCount++;
-                    if (dist > laggingDist) {
-                        laggingDist = Math.round(dist);
-                        laggingUid = m.getUid();
-                        laggingName = m.getName() != null ? m.getName().split(" ")[0] : "Rider";
+                activeFormation.add(m);
+            }
+        }
+        if (hostMember != null && activeFormation.size() > 1) {
+            final Member anchor = hostMember;
+            activeFormation.sort((a, b) -> Float.compare(
+                    RoomCodeUtil.distanceMeters(anchor.getLat(), anchor.getLng(), a.getLat(), a.getLng()),
+                    RoomCodeUtil.distanceMeters(anchor.getLat(), anchor.getLng(), b.getLat(), b.getLng())));
+
+            for (int i = 1; i < activeFormation.size(); i++) {
+                Member cur = activeFormation.get(i);
+                float distToHost = RoomCodeUtil.distanceMeters(
+                        anchor.getLat(), anchor.getLng(), cur.getLat(), cur.getLng());
+                maxSpanMeters = Math.max(maxSpanMeters, distToHost);
+
+                float minGapToAhead = Float.MAX_VALUE;
+                Member nearestAhead = anchor;
+                for (int j = 0; j < i; j++) {
+                    Member ahead = activeFormation.get(j);
+                    float d = RoomCodeUtil.distanceMeters(
+                            ahead.getLat(), ahead.getLng(), cur.getLat(), cur.getLng());
+                    if (d < minGapToAhead) {
+                        minGapToAhead = d;
+                        nearestAhead = ahead;
                     }
-                    if (currentUid != null && currentUid.equals(m.getUid())) {
-                        selfLaggingDist = Math.round(dist);
-                        selfAheadUid = hostMember.getUid();
-                        selfAheadName = hostMember.getName() != null ? hostMember.getName() : "Host";
+                }
+                if (minGapToAhead > threshold) {
+                    laggingCount++;
+                    if (minGapToAhead > laggingDist) {
+                        laggingDist = Math.round(minGapToAhead);
+                        laggingUid = cur.getUid();
+                        laggingName = cur.getName() != null ? cur.getName().split(" ")[0] : "Rider";
+                    }
+                    if (currentUid != null && currentUid.equals(cur.getUid())) {
+                        selfLaggingDist = Math.round(minGapToAhead);
+                        selfAheadUid = nearestAhead.getUid();
+                        selfAheadName = nearestAhead.getName() != null ? nearestAhead.getName() : "Host";
                     }
                 }
             }
@@ -385,6 +416,7 @@ public class ConvoyViewModel extends ViewModel {
     public TripHistoryEntity buildTripHistoryEntity(String endedRoomCode) {
         ConvoyServiceBus.TripTelemetry tel = ConvoyServiceBus.getCurrentTelemetry();
         TripHistoryEntity entity = new TripHistoryEntity();
+        if (tripTrack.size() >= 2) entity.routeTraceJson = new com.google.gson.Gson().toJson(tripTrack);
         entity.roomCode = endedRoomCode;
         entity.destinationName = destName != null ? destName : "Perjalanan Konvoi";
         entity.timestamp = System.currentTimeMillis();
@@ -440,7 +472,34 @@ public class ConvoyViewModel extends ViewModel {
 
     public double getLastLat() { return lastLat; }
     public double getLastLng() { return lastLng; }
-    public void setLastLocation(double lat, double lng) { this.lastLat = lat; this.lastLng = lng; }
+    public void setLastLocation(double lat, double lng) {
+        this.lastLat = lat;
+        this.lastLng = lng;
+    }
+
+    private static final int MAX_TRIP_TRACK_POINTS = 600;
+    private static final float MIN_TRACK_POINT_SPACING_METERS = 15f;
+
+    public void recordTripLocation(double lat, double lng) {
+        if (activeRoomCode == null || !Constants.ROOM_ACTIVE.equals(currentRoomStatus)
+                || !Double.isFinite(lat) || !Double.isFinite(lng)
+                || Math.abs(lat) > 90 || Math.abs(lng) > 180) return;
+        if (!tripTrack.isEmpty()) {
+            double[] last = tripTrack.get(tripTrack.size() - 1);
+            if (last[0] == lat && last[1] == lng) return;
+            if (RoomCodeUtil.distanceMeters(last[0], last[1], lat, lng) < MIN_TRACK_POINT_SPACING_METERS) return;
+        }
+        if (tripTrack.size() >= MAX_TRIP_TRACK_POINTS) {
+            // Downsample 2:1 menjaga titik awal & akhir agar jejak panjang tetap ringan di SQLite
+            List<double[]> compacted = new ArrayList<>(MAX_TRIP_TRACK_POINTS / 2 + 2);
+            for (int i = 0; i < tripTrack.size(); i += 2) {
+                compacted.add(tripTrack.get(i));
+            }
+            tripTrack.clear();
+            tripTrack.addAll(compacted);
+        }
+        tripTrack.add(new double[]{lat, lng});
+    }
     public double getDestLat() { return destLat; }
     public double getDestLng() { return destLng; }
     public String getDestName() { return destName; }

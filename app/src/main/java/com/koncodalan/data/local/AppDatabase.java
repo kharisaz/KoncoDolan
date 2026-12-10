@@ -10,7 +10,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
-@Database(entities = {TripHistoryEntity.class}, version = 4, exportSchema = false)
+@Database(entities = {TripHistoryEntity.class}, version = 5, exportSchema = false)
 public abstract class AppDatabase extends RoomDatabase {
 
     private static volatile AppDatabase INSTANCE;
@@ -26,6 +26,13 @@ public abstract class AppDatabase extends RoomDatabase {
         }
     };
 
+    static final Migration MIGRATION_4_5 = new Migration(4, 5) {
+        @Override
+        public void migrate(@NonNull SupportSQLiteDatabase db) {
+            db.execSQL("ALTER TABLE trip_history ADD COLUMN routeTraceJson TEXT");
+        }
+    };
+
     public abstract TripHistoryDao tripHistoryDao();
 
     public static AppDatabase getInstance(Context context) {
@@ -37,7 +44,7 @@ public abstract class AppDatabase extends RoomDatabase {
                             AppDatabase.class,
                             "koncodalan_db"
                     )
-                            .addMigrations(MIGRATION_3_4)
+                            .addMigrations(MIGRATION_3_4, MIGRATION_4_5)
                             .fallbackToDestructiveMigrationFrom(1, 2)
                             .build();
                 }

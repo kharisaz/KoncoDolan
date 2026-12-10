@@ -94,6 +94,7 @@ public class HistoryActivity extends AppCompatActivity {
     }
 
     private void openTripDebrief(TripHistoryEntity trip) {
+        if (isFinishing() || isDestroyed() || getSupportFragmentManager().isStateSaved()) return;
         TripDebriefBottomSheet sheet = new TripDebriefBottomSheet();
         sheet.setTrip(trip);
         sheet.show(getSupportFragmentManager(), "TripDebriefSheet");
@@ -145,11 +146,11 @@ public class HistoryActivity extends AppCompatActivity {
                     ? "\nSinggah: " + item.transitSummary
                     : "";
             String speedText = item.maxSpeedKmh > 0f
-                    ? String.format(Locale.getDefault(), " • Maks %d km/j", Math.round(item.maxSpeedKmh))
+                    ? String.format(Locale.getDefault(), "\nKecepatan maksimum: %d km/j", Math.round(item.maxSpeedKmh))
                     : "";
-            String sosText = item.sosCount > 0 ? (" • " + item.sosCount + " SOS") : "";
+            String sosText = item.sosCount > 0 ? ("\n" + item.sosCount + " SOS") : "";
             holder.tvMeta.setText(String.format(Locale.getDefault(),
-                    "%.1f km  •  %d mnt  •  %d rider%s%s%s",
+                    "Jarak: %.1f km\nDurasi: %d mnt\nRombongan: %d pengendara%s%s%s",
                     item.totalDistanceKm, item.durationMinutes, item.memberCount,
                     speedText, sosText, transitText));
             holder.tvDate.setText(sdf.format(new Date(item.timestamp)) + "  •  Ketuk untuk Evaluasi AI");

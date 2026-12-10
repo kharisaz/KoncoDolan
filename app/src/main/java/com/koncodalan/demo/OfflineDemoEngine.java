@@ -41,7 +41,7 @@ public class OfflineDemoEngine {
     }
 
     private final List<GeoPoint> fallbackRoute = new ArrayList<>();
-    private final Handler handler = new Handler(Looper.getMainLooper());
+    private final Handler handler;
     private final List<Member> botMembers = new ArrayList<>();
     private final List<TransitPoint> transits = new ArrayList<>();
     private final List<Hazard> hazards = new ArrayList<>();
@@ -58,7 +58,13 @@ public class OfflineDemoEngine {
     private Member overriddenBot1 = null;
 
     public OfflineDemoEngine(Context context) {
+        this.handler = new Handler(Looper.getMainLooper());
         loadRouteFromAssets(context);
+    }
+
+    /** Konstruktor headless khusus unit test tanpa Android Context/Looper. */
+    OfflineDemoEngine() {
+        this.handler = null;
     }
 
     private void loadRouteFromAssets(Context context) {
@@ -106,6 +112,10 @@ public class OfflineDemoEngine {
 
     public boolean isAutoDriveEnabled() {
         return autoDriveEnabled;
+    }
+
+    public int getActiveBotCount() {
+        return activeBotCount;
     }
 
     public void setAutoDriveEnabled(boolean enabled) {
@@ -170,7 +180,11 @@ public class OfflineDemoEngine {
         this.running = true;
         this.currentIndex = Math.min(activeBotCount + 1, Math.max(0, activePoints.size() - 1));
 
-        handler.post(tickRunnable);
+        if (handler != null) {
+            handler.post(tickRunnable);
+        } else {
+            stepOnce();
+        }
         if (listener != null) {
             listener.onTransitsChanged(new ArrayList<>(transits));
             listener.onHazardsChanged(new ArrayList<>(hazards));
@@ -312,6 +326,9 @@ public class OfflineDemoEngine {
                 0f, 0f, Constants.STATUS_SOS, System.currentTimeMillis()
         );
         applyOverriddenBot1Now();
+        if (listener != null) {
+            listener.onBroadcast("DARURAT SOS", BOT_NAMES[0] + " memicu sinyal darurat SOS (Simulasi)!");
+        }
     }
 
     public void triggerBotTransitRequest() {
@@ -320,8 +337,8 @@ public class OfflineDemoEngine {
         GeoPoint onRouteAhead = getPointAheadOnRoute(6);
         TransitPoint tp = new TransitPoint(
                 "sim_tr_" + UUID.randomUUID().toString().substring(0, 6),
-                "Masjid Al-Ikhlas (Sejalur)",
-                "MASJID",
+                "SPBU Pertamina (Sejalur)",
+                "SPBU",
                 onRouteAhead.getLatitude(),
                 onRouteAhead.getLongitude(),
                 "sim_bot_1",
@@ -452,7 +469,7 @@ public class OfflineDemoEngine {
         reachedDestination = false;
         bot1Overridden = false;
         overriddenBot1 = null;
-        handler.removeCallbacksAndMessages(null);
+        if (handler != null) handler.removeCallbacksAndMessages(null);
         botMembers.clear();
         transits.clear();
         hazards.clear();
@@ -467,7 +484,7 @@ public class OfflineDemoEngine {
             if (autoDriveEnabled && !reachedDestination) {
                 stepOnce();
             }
-            handler.postDelayed(this, 1800L);
+            if (handler != null) handler.postDelayed(this, 1800L);
         }
     };
 

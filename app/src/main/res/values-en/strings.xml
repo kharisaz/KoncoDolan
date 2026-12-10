@@ -50,8 +50,8 @@
     <string name="banner_ai_loading">AI Co-Pilot is processing…</string>
     <string name="banner_gps_weak">Searching for accurate GPS signal…</string>
     <string name="banner_host_offline">Host disconnected &gt; 2 min • Tap to take over Host</string>
-    <string name="banner_simulation_mode">OFFLINE SIMULATION MODE — Local data</string>
-    <string name="btn_open_demo_panel">Demo Panel</string>
+    <string name="banner_simulation_mode">MODE SIMULASI</string>
+    <string name="btn_open_demo_panel">Panel Demo ⚙</string>
 
     <!-- Quick Preset Messages -->
     <string name="quick_wait">Wait for me</string>
@@ -91,12 +91,12 @@
     <string name="search_suggestions_header">Place suggestions</string>
     <string name="search_favorites_recent">Favorites &amp; Recent</string>
     <string name="lagging_banner_default">Rider separated from convoy</string>
-    <string name="btn_wait_spbu_ahead">Wait at Fuel Ahead</string>
-    <string name="btn_catch_up_route">Catch-Up Route</string>
+    <string name="btn_wait_spbu_ahead">Tunggu di SPBU</string>
+    <string name="btn_catch_up_route">Rute Susul</string>
     <string name="btn_focus_menu">Menu</string>
-    <string name="btn_walkie_talkie">Hold Radio</string>
+    <string name="btn_walkie_talkie">Walkie-Talkie</string>
     <string name="cd_walkie_talkie">Hold to record a short Walkie-Talkie voice clip to all convoy members</string>
-    <string name="btn_convoy_menu">Convoy Menu &amp; Leave</string>
+    <string name="btn_convoy_menu">Menu Konvoi</string>
     <string name="btn_show_tools">Show Tools</string>
     <string name="cd_expand_focus_tools">Show convoy tools</string>
     <string name="settings_auto_driving_mode">Auto driving focus mode (&gt; 20 km/h)</string>
@@ -104,4 +104,10 @@
     <string name="settings_section_privacy">Privacy &amp; Local Data</string>
     <string name="settings_clear_location_cache">Clear Last Location Cache</string>
     <string name="settings_clear_map_cache">Clear Offline Map Cache</string>
+    <string name="story_preview">Preview Story</string>
+    <string name="story_title">Share Story</string>
+    <string name="story_png">Share Story (PNG)</string>
+    <string name="story_text">Share text</string>
+    <string name="story_back">Back</string>
+    <string name="cockpit_copilot">Co-Pilot</string>
 </resources>

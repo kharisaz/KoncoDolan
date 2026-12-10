@@ -147,23 +147,6 @@
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
 
-        <com.google.android.material.card.MaterialCardView
-            android:id="@+id/cardSearchSuggestions"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="4dp"
-            android:visibility="gone"
-            app:cardBackgroundColor="@color/surface_card"
-            app:cardCornerRadius="14dp">
-
-            <LinearLayout
-                android:id="@+id/layoutSearchSuggestions"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:orientation="vertical"
-                android:paddingVertical="4dp" />
-        </com.google.android.material.card.MaterialCardView>
-
         <HorizontalScrollView
             android:id="@+id/layoutQuickPoi"
             android:layout_width="match_parent"
@@ -212,6 +195,23 @@
                     android:textAllCaps="false" />
             </LinearLayout>
         </HorizontalScrollView>
+
+        <com.google.android.material.card.MaterialCardView
+            android:id="@+id/cardSearchSuggestions"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:visibility="gone"
+            app:cardBackgroundColor="@color/surface_card"
+            app:cardCornerRadius="14dp">
+
+            <LinearLayout
+                android:id="@+id/layoutSearchSuggestions"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:paddingVertical="4dp" />
+        </com.google.android.material.card.MaterialCardView>
 
         <com.google.android.material.card.MaterialCardView
             android:id="@+id/cardNextTurn"
@@ -597,21 +597,12 @@
                         android:id="@+id/btnPlaceShowRoute"
                         android:layout_width="0dp"
                         android:layout_height="48dp"
-                        android:layout_marginEnd="6dp"
                         android:layout_weight="1"
                         android:text="Lihat Rute"
                         android:textAllCaps="false"
                         android:textColor="@color/on_primary_btn"
                         app:backgroundTint="@color/primary" />
 
-                    <com.google.android.material.button.MaterialButton
-                        android:id="@+id/btnPlaceStartConvoy"
-                        style="@style/Widget.Material3.Button.TonalButton"
-                        android:layout_width="0dp"
-                        android:layout_height="48dp"
-                        android:layout_weight="1"
-                        android:text="Konvoi ke Sini"
-                        android:textAllCaps="false" />
                 </LinearLayout>
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>

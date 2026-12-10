@@ -224,12 +224,12 @@ public class OsmMapHelper {
             boolean isSelected = (selected != null && selected == p);
 
             Marker marker = new Marker(mapView);
-            marker.setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_CENTER);
+            marker.setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_BOTTOM);
             marker.setPosition(new GeoPoint(p.getLat(), p.getLng()));
-            marker.setIcon(getNumberedPoiPinIcon(i + 1, isSelected || (selected == null && isNearest)));
+            marker.setIcon(getCategoryPoiPinIcon(p.getCategory(), isSelected || (selected == null && isNearest)));
 
             String distStr = RoomCodeUtil.formatDistance(p.getDistanceMeters());
-            marker.setTitle((isNearest ? "★ Terdekat: " : "#" + (i + 1) + " ") + p.getName());
+            marker.setTitle((isNearest ? "★ Terdekat: " : "") + p.getName());
             marker.setSnippet(distStr + " dari lokasimu");
 
             final int idx = i;
@@ -277,43 +277,94 @@ public class OsmMapHelper {
     }
 
     /**
-     * Pin bernomor 1, 2, 3... sesuai Screen 3 konsep UI:
-     * - Pin terpilih / #1: bulatan penuh Royal Indigo dengan ring putih
-     * - Pin lainnya: bulatan putih dengan garis tepi Royal Indigo
+     * Pin lokasi POI dengan logo kategori (SPBU, Masjid, Rest Area, Bengkel, Umum)
+     * + ekor penunjuk koordinat + badge nomor kecil di pojok kanan atas agar sinkron dengan daftar.
      */
-    private Drawable getNumberedPoiPinIcon(int number, boolean hot) {
-        String key = "NUM_" + number + "_" + hot;
+    private Drawable getCategoryPoiPinIcon(String category, boolean hot) {
+        String normCat = category != null ? category.trim().toUpperCase(Locale.US) : "PLACE";
+        String key = "CAT_" + normCat + "_" + hot;
         Drawable cached = poiPinCache.get(key);
         if (cached != null) return cached;
 
-        int size = hot ? 84 : 68;
-        Bitmap bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888);
-        Canvas canvas = new Canvas(bitmap);
-        float cx = size / 2f;
-        float cy = size / 2f;
-        float radius = (size / 2f) - 7f;
+        int catColor;
+        int iconRes;
+        switch (normCat) {
+            case "SPBU":
+                catColor = Color.parseColor("#B45309");
+                iconRes = com.koncodalan.R.drawable.ic_gas;
+                break;
+            case "MASJID":
+                catColor = Color.parseColor("#059669");
+                iconRes = com.koncodalan.R.drawable.ic_mosque;
+                break;
+            case "REST_AREA":
+                catColor = Color.parseColor("#3730A3");
+                iconRes = com.koncodalan.R.drawable.ic_rest;
+                break;
+            case "BENGKEL":
+                catColor = Color.parseColor("#7C3AED");
+                iconRes = com.koncodalan.R.drawable.ic_wrench;
+                break;
+            default:
+                catColor = Color.parseColor("#3730A3");
+                iconRes = com.koncodalan.R.drawable.ic_map;
+                break;
+        }
 
+        int circleSize = hot ? 84 : 68;
+        int pointerH = hot ? 18 : 14;
+        int badgeExtra = 14;
+        int w = circleSize + badgeExtra;
+        int h = circleSize + pointerH + 8;
+
+        Bitmap bitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
+        Canvas canvas = new Canvas(bitmap);
+
+        float cx = w / 2f - 4f;
+        float cy = (circleSize / 2f) + 6f;
+        float radius = (circleSize / 2f) - 5f;
+
+        // Bayangan lembut
         Paint shadow = new Paint(Paint.ANTI_ALIAS_FLAG);
-        shadow.setColor(Color.parseColor("#260F172A"));
+        shadow.setColor(Color.parseColor("#2A0F172A"));
         canvas.drawCircle(cx, cy + 3f, radius + 2f, shadow);
 
         Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG);
-        fill.setColor(hot ? Color.parseColor("#3730A3") : Color.WHITE);
-        canvas.drawCircle(cx, cy, radius, fill);
+        fill.setColor(hot ? catColor : Color.WHITE);
 
         Paint stroke = new Paint(Paint.ANTI_ALIAS_FLAG);
-        stroke.setColor(hot ? Color.WHITE : Color.parseColor("#3730A3"));
+        stroke.setColor(hot ? Color.WHITE : catColor);
         stroke.setStyle(Paint.Style.STROKE);
-        stroke.setStrokeWidth(hot ? 6f : 4.5f);
+        stroke.setStrokeWidth(hot ? 5.5f : 4.5f);
+
+        // Ekor penunjuk titik lokasi
+        Path tail = new Path();
+        tail.moveTo(cx - radius * 0.45f, cy + radius * 0.72f);
+        tail.lineTo(cx + radius * 0.45f, cy + radius * 0.72f);
+        tail.lineTo(cx, cy + radius + pointerH);
+        tail.close();
+        Paint tailFill = new Paint(Paint.ANTI_ALIAS_FLAG);
+        tailFill.setColor(catColor);
+        canvas.drawPath(tail, tailFill);
+
+        // Lingkaran utama pin
+        canvas.drawCircle(cx, cy, radius, fill);
         canvas.drawCircle(cx, cy, radius, stroke);
 
-        Paint txt = new Paint(Paint.ANTI_ALIAS_FLAG);
-        txt.setColor(hot ? Color.WHITE : Color.parseColor("#3730A3"));
-        txt.setTextSize(hot ? 30f : 24f);
-        txt.setFakeBoldText(true);
-        txt.setTextAlign(Paint.Align.CENTER);
-        Paint.FontMetrics fm = txt.getFontMetrics();
-        canvas.drawText(String.valueOf(number), cx, cy - (fm.ascent + fm.descent) / 2f, txt);
+        // Gambar logo vektor kategori di tengah lingkaran
+        Drawable vec = androidx.core.content.ContextCompat.getDrawable(context, iconRes);
+        if (vec != null) {
+            Drawable icon = vec.mutate();
+            icon.setTint(hot ? Color.WHITE : catColor);
+            int iconHalf = Math.round(radius * 0.56f);
+            icon.setBounds(
+                    Math.round(cx - iconHalf),
+                    Math.round(cy - iconHalf),
+                    Math.round(cx + iconHalf),
+                    Math.round(cy + iconHalf)
+            );
+            icon.draw(canvas);
+        }
 
         Drawable d = new BitmapDrawable(context.getResources(), bitmap);
         poiPinCache.put(key, d);
@@ -504,6 +555,19 @@ public class OsmMapHelper {
             if (activeCacheTask != null) {
                 activeCacheTask.cancel(true);
                 activeCacheTask = null;
+            }
+            if (mapView == null || mapView.getTileProvider() == null || mapView.getTileProvider().getTileSource() == null) {
+                if (callback != null) callback.onCacheFinished(false);
+                return;
+            }
+            org.osmdroid.tileprovider.tilesource.ITileSource tileSource = mapView.getTileProvider().getTileSource();
+            if (tileSource instanceof org.osmdroid.tileprovider.tilesource.OnlineTileSourceBase) {
+                org.osmdroid.tileprovider.tilesource.OnlineTileSourceBase onlineSource =
+                        (org.osmdroid.tileprovider.tilesource.OnlineTileSourceBase) tileSource;
+                if (onlineSource.getTileSourcePolicy() == null || !onlineSource.getTileSourcePolicy().acceptsBulkDownload()) {
+                    if (callback != null) callback.onCacheFinished(false);
+                    return;
+                }
             }
             CacheManager cacheManager = new CacheManager(mapView);
             BoundingBox bounds = BoundingBox.fromGeoPoints(sampled);

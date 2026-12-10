@@ -89,6 +89,9 @@ public class MainActivity extends AppCompatActivity implements MainUiHost {
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
+        // Terapkan tema (Terang/Gelap/Auto) ke SELURUH aplikasi sebelum UI dibuat
+        androidx.appcompat.app.AppCompatDelegate.setDefaultNightMode(
+                nightModeFor(new PreferencesManager(this).getMapThemeMode()));
         super.onCreate(savedInstanceState);
         CrashReporter.install(this);
 
@@ -169,8 +172,10 @@ public class MainActivity extends AppCompatActivity implements MainUiHost {
                         sys.left + padH, sys.top + basePad,
                         sys.right + padH, sys.bottom + basePad);
             } else {
-                binding.overlayTop.setPadding(padH, sys.top + basePad, padH, 0);
-                binding.overlayBottom.setPadding(padH, 0, padH, sys.bottom + basePad);
+                float density = getResources().getDisplayMetrics().density;
+                int edge = Math.round(16 * density);
+                binding.overlayTop.setPadding(edge, sys.top + Math.round(8 * density), edge, 0);
+                binding.overlayBottom.setPadding(edge, 0, edge, sys.bottom + edge);
                 int tabTop = sys.top + basePad;
                 int tabBottom = sys.bottom + Math.round(108 * getResources().getDisplayMetrics().density);
                 if (binding.layoutConvoyTabPage != null) {
@@ -188,6 +193,7 @@ public class MainActivity extends AppCompatActivity implements MainUiHost {
     }
 
     private void showOnboarding() {
+        if (isUiDestroyed() || getSupportFragmentManager().isStateSaved()) return;
         OnboardingBottomSheet sheet = new OnboardingBottomSheet();
         sheet.setListener(() -> {
             prefsManager.setOnboardingDone(true);
@@ -220,11 +226,7 @@ public class MainActivity extends AppCompatActivity implements MainUiHost {
         }
         if (binding.cardTabAccount != null) binding.cardTabAccount.setOnClickListener(v -> openProfileSheet());
         if (binding.cardTabSensors != null) binding.cardTabSensors.setOnClickListener(v -> sosSensorController.openSensorDashboardSheet());
-        if (binding.cardTabSimLab != null) binding.cardTabSimLab.setOnClickListener(v -> convoyController.showDemoControlSheet());
 
-        wireInlineThemeButton(binding.btnTabThemeAuto, PreferencesManager.THEME_AUTO);
-        wireInlineThemeButton(binding.btnTabThemeDay, PreferencesManager.THEME_LIGHT);
-        wireInlineThemeButton(binding.btnTabThemeNight, PreferencesManager.THEME_DARK);
 
         binding.cardTelemetry.setOnClickListener(v -> sosSensorController.openSensorDashboardSheet());
         binding.btnZoomIn.setOnClickListener(v -> mapHelper.zoomIn());
@@ -236,17 +238,9 @@ public class MainActivity extends AppCompatActivity implements MainUiHost {
         });
     }
 
-    private void wireInlineThemeButton(@Nullable View btn, int mode) {
-        if (btn == null) return;
-        btn.setOnClickListener(v -> {
-            prefsManager.setMapThemeMode(mode);
-            applySavedMapThemeMode();
-            updateProfileThemeToggleUi();
-        });
-    }
 
     private void openDebriefForLatestTrip(String tag) {
-        if (latestTabTrip == null) return;
+        if (latestTabTrip == null || isUiDestroyed() || getSupportFragmentManager().isStateSaved()) return;
         TripDebriefBottomSheet debrief = new TripDebriefBottomSheet();
         debrief.setTrip(latestTabTrip);
         debrief.show(getSupportFragmentManager(), tag);
@@ -283,9 +277,7 @@ public class MainActivity extends AppCompatActivity implements MainUiHost {
             if (binding.cardNextTurnAfter != null && binding.tvNextTurnAfter != null) {
                 ConvoyViewModel.BottomUiMode mode = viewModel.getCurrentUiMode();
                 boolean show = after != null && !after.isEmpty()
-                        && (mode == ConvoyViewModel.BottomUiMode.SOLO_NAV
-                        || (mode == ConvoyViewModel.BottomUiMode.CONVOY
-                        && Constants.ROOM_ACTIVE.equals(viewModel.getCurrentRoomStatus())));
+                        && mode == ConvoyViewModel.BottomUiMode.SOLO_NAV;
                 binding.cardNextTurnAfter.setVisibility(show ? View.VISIBLE : View.GONE);
                 if (show) binding.tvNextTurnAfter.setText(after);
             }
@@ -299,7 +291,9 @@ public class MainActivity extends AppCompatActivity implements MainUiHost {
 
         viewModel.getGapSummary().observe(this, summary -> {
             if (summary == null || viewModel.getActiveRoomCode() == null) return;
-            binding.tvGapMeter.setText(summary.text);
+            boolean compact = binding.cockpitShortcuts != null;
+            binding.tvGapMeter.setText(compact ? String.valueOf(viewModel.getLatestMembers().size()) : summary.text);
+            binding.cardGapMeter.setContentDescription("Rombongan dan singgah. " + summary.text);
             int bgColorRes = summary.severity == ConvoyViewModel.GapSummary.SEVERITY_SOS
                     ? R.color.status_sos
                     : (summary.severity == ConvoyViewModel.GapSummary.SEVERITY_WARNING
@@ -343,6 +337,9 @@ public class MainActivity extends AppCompatActivity implements MainUiHost {
         boolean isSoloNav = (mode == ConvoyViewModel.BottomUiMode.SOLO_NAV);
         boolean inConvoy = (mode == ConvoyViewModel.BottomUiMode.CONVOY);
         // Screen 7: Cockpit 2-col telemetry saat konvoi aktif; Screen 8: Kotak 70x70dp speedometer + speaker saat Solo Nav
+        if (binding.soloMapControlSpacer != null) {
+            binding.soloMapControlSpacer.setVisibility(inConvoy ? View.GONE : View.VISIBLE);
+        }
         binding.cardTelemetry.setVisibility(inConvoy ? View.VISIBLE : View.GONE);
         if (binding.cardSoloSpeedBadge != null) {
             binding.cardSoloSpeedBadge.setVisibility(isSoloNav ? View.VISIBLE : View.GONE);
@@ -358,6 +355,7 @@ public class MainActivity extends AppCompatActivity implements MainUiHost {
         binding.cardSoloNavHud.setVisibility(isSoloNav ? View.VISIBLE : View.GONE);
         binding.layoutConvoyHud.setVisibility(inConvoy ? View.VISIBLE : View.GONE);
 
+        if (!inConvoy && binding.cockpitShortcuts != null) binding.cockpitShortcuts.setVisibility(View.GONE);
         binding.cardGapMeter.setVisibility(inConvoy ? View.VISIBLE : View.GONE);
         binding.cardSimulationBanner.setVisibility(inConvoy && viewModel.isSimulationMode() ? View.VISIBLE : View.GONE);
 
@@ -374,6 +372,8 @@ public class MainActivity extends AppCompatActivity implements MainUiHost {
     @Override
     public void renderConvoyStage() {
         boolean isActive = Constants.ROOM_ACTIVE.equals(viewModel.getCurrentRoomStatus());
+        if (binding.cardNextTurnAfter != null) binding.cardNextTurnAfter.setVisibility(View.GONE);
+        if (binding.cockpitShortcuts != null) binding.cockpitShortcuts.setVisibility(isActive ? View.VISIBLE : View.GONE);
         binding.layoutConvoyLobby.setVisibility(isActive ? View.GONE : View.VISIBLE);
         binding.layoutConvoyDriving.setVisibility(isActive ? View.VISIBLE : View.GONE);
 
@@ -507,8 +507,8 @@ public class MainActivity extends AppCompatActivity implements MainUiHost {
         if (binding.layoutProfileTabPage == null) return;
         FirebaseUser user = FirebaseAuth.getInstance().getCurrentUser();
         if (user != null) {
-            String name = (user.getDisplayName() != null && !user.getDisplayName().isEmpty())
-                    ? user.getDisplayName() : "Pengendara";
+            String name = (user.getDisplayName() != null && !user.getDisplayName().trim().isEmpty())
+                    ? user.getDisplayName().trim() : "Pengendara";
             if (binding.tvTabProfileName != null) binding.tvTabProfileName.setText(name);
             if (binding.tvTabProfileEmail != null) {
                 binding.tvTabProfileEmail.setText(user.getEmail() != null ? user.getEmail() : "Akun Google terhubung");
@@ -525,23 +525,9 @@ public class MainActivity extends AppCompatActivity implements MainUiHost {
             if (binding.tvTabProfileEmail != null) binding.tvTabProfileEmail.setText("Ketuk untuk masuk dengan Google");
             if (binding.tvTabProfileInitials != null) binding.tvTabProfileInitials.setText("KD");
         }
-        updateProfileThemeToggleUi();
         updateProfileSensorCards();
     }
 
-    private void updateProfileThemeToggleUi() {
-        if (binding.btnTabThemeAuto == null || binding.btnTabThemeDay == null || binding.btnTabThemeNight == null) return;
-        int mode = prefsManager.getMapThemeMode();
-        int active = ContextCompat.getColor(this, R.color.primary);
-        int inactive = ContextCompat.getColor(this, R.color.text_secondary);
-
-        binding.btnTabThemeAuto.setBackgroundResource(mode == PreferencesManager.THEME_AUTO ? R.drawable.bg_seg_active : 0);
-        binding.btnTabThemeAuto.setTextColor(mode == PreferencesManager.THEME_AUTO ? active : inactive);
-        binding.btnTabThemeDay.setBackgroundResource(mode == PreferencesManager.THEME_LIGHT ? R.drawable.bg_seg_active : 0);
-        binding.btnTabThemeDay.setTextColor(mode == PreferencesManager.THEME_LIGHT ? active : inactive);
-        binding.btnTabThemeNight.setBackgroundResource(mode == PreferencesManager.THEME_DARK ? R.drawable.bg_seg_active : 0);
-        binding.btnTabThemeNight.setTextColor(mode == PreferencesManager.THEME_DARK ? active : inactive);
-    }
 
     private void renderLobbyMembersList() {
         if (binding.layoutLobbyMembersSection == null || binding.layoutLobbyMembers == null) return;
@@ -681,7 +667,7 @@ public class MainActivity extends AppCompatActivity implements MainUiHost {
                 if (binding.cardTabHistoryEmpty != null) binding.cardTabHistoryEmpty.setVisibility(View.GONE);
                 if (binding.cardTabLatestTrip != null) binding.cardTabLatestTrip.setVisibility(View.VISIBLE);
                 if (binding.tvTabTripDest != null) binding.tvTabTripDest.setText(dest);
-                if (binding.tvTabTripMeta != null) binding.tvTabTripMeta.setText(dateStr + " • " + Math.max(1, latest.memberCount) + " " + veh);
+                if (binding.tvTabTripMeta != null) binding.tvTabTripMeta.setText(dateStr + "\n" + Math.max(1, latest.memberCount) + " pengendara · " + veh);
                 if (binding.tvTabTripDist != null) binding.tvTabTripDist.setText(String.format(Locale.getDefault(), "%.1f km", latest.totalDistanceKm));
                 if (binding.tvTabTripDur != null) binding.tvTabTripDur.setText(Math.max(1L, latest.durationMinutes) + " mnt");
                 if (binding.tvTabTripAvg != null) binding.tvTabTripAvg.setText(Math.round(latest.avgSpeedKmh) + " km/j");
@@ -693,9 +679,9 @@ public class MainActivity extends AppCompatActivity implements MainUiHost {
                     binding.tvTabTripStops.setText(hasStops ? "Dengan Singgah" : "Langsung");
                 }
                 if (binding.tvTabTripAiNote != null) {
-                    String note = latest.sosCount == 0
-                            ? String.format(Locale.getDefault(), "Perjalanan aman 0 SOS • %d hambatan dilaporkan sepanjang rute.", latest.hazardCount)
-                            : String.format(Locale.getDefault(), "Tercatat %d kejadian SOS • evaluasi jarak aman untuk touring berikutnya.", latest.sosCount);
+                    String note = "Perjalanan menuju " + dest + ". "
+                            + (latest.transitSummary == null || latest.transitSummary.trim().isEmpty()
+                            ? "Tidak ada titik singgah tercatat." : "Singgah di " + latest.transitSummary + ".");
                     binding.tvTabTripAiNote.setText(note);
                 }
 
@@ -713,7 +699,7 @@ public class MainActivity extends AppCompatActivity implements MainUiHost {
                         ((TextView) row.findViewById(R.id.tvHistoryRoomBadge)).setText(
                                 t.roomCode != null ? t.roomCode : "SOLO");
                         ((TextView) row.findViewById(R.id.tvHistoryMeta)).setText(String.format(Locale.getDefault(),
-                                "%.1f km • %d mnt • %d rider", t.totalDistanceKm, Math.max(1L, t.durationMinutes), Math.max(1, t.memberCount)));
+                                "Jarak: %.1f km\nDurasi: %d mnt\nRombongan: %d pengendara", t.totalDistanceKm, Math.max(1L, t.durationMinutes), Math.max(1, t.memberCount)));
                         ((TextView) row.findViewById(R.id.tvHistoryDate)).setText(
                                 df.format(new Date(t.timestamp > 0 ? t.timestamp : System.currentTimeMillis())));
                         row.setOnClickListener(v -> {
@@ -776,8 +762,20 @@ public class MainActivity extends AppCompatActivity implements MainUiHost {
         return dirs[(int) Math.round(((double) deg % 360) / 45.0) % 8];
     }
 
+    private static int nightModeFor(int themeMode) {
+        if (themeMode == PreferencesManager.THEME_DARK) {
+            return androidx.appcompat.app.AppCompatDelegate.MODE_NIGHT_YES;
+        }
+        if (themeMode == PreferencesManager.THEME_LIGHT) {
+            return androidx.appcompat.app.AppCompatDelegate.MODE_NIGHT_NO;
+        }
+        return androidx.appcompat.app.AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM;
+    }
+
     private void applySavedMapThemeMode() {
         int mode = prefsManager.getMapThemeMode();
+        // Tema aplikasi menyeluruh (otomatis me-recreate Activity hanya jika mode berubah)
+        androidx.appcompat.app.AppCompatDelegate.setDefaultNightMode(nightModeFor(mode));
         if (mode == PreferencesManager.THEME_DARK) {
             mapHelper.setDarkMode(true);
             binding.fabToggleMapTheme.setIconResource(R.drawable.ic_dark_mode);
@@ -797,16 +795,18 @@ public class MainActivity extends AppCompatActivity implements MainUiHost {
         int next = (prefsManager.getMapThemeMode() + 1) % 3;
         prefsManager.setMapThemeMode(next);
         applySavedMapThemeMode();
-        String label = next == PreferencesManager.THEME_AUTO ? "Tema: Otomatis"
+        String label = next == PreferencesManager.THEME_AUTO ? "Tema: Otomatis (ikuti sistem)"
                 : (next == PreferencesManager.THEME_DARK ? "Tema: Mode Gelap" : "Tema: Mode Terang");
         showQuickNotice(label, 1200L);
     }
 
     private void openProfileSheet() {
+        if (isUiDestroyed() || getSupportFragmentManager().isStateSaved()) return;
         ProfileBottomSheet sheet = new ProfileBottomSheet();
         sheet.setListener(new ProfileBottomSheet.ProfileListener() {
             @Override
             public void onSignInRequested() {
+                if (isUiDestroyed() || getSupportFragmentManager().isStateSaved()) return;
                 AuthBottomSheet auth = new AuthBottomSheet();
                 auth.setAuthSuccessListener(() -> {
                     refreshProfileTabUi();
@@ -823,6 +823,7 @@ public class MainActivity extends AppCompatActivity implements MainUiHost {
     }
 
     private void openSettingsSheet() {
+        if (isUiDestroyed() || getSupportFragmentManager().isStateSaved()) return;
         SettingsBottomSheet sheet = new SettingsBottomSheet();
         sheet.setListener(new SettingsBottomSheet.SettingsListener() {
             @Override
@@ -845,6 +846,7 @@ public class MainActivity extends AppCompatActivity implements MainUiHost {
             convoyController.exitConvoyOrDemo(false);
         }
         if (FirebaseAuth.getInstance().getCurrentUser() == null) {
+            if (isUiDestroyed() || getSupportFragmentManager().isStateSaved()) return;
             AuthBottomSheet authSheet = new AuthBottomSheet();
             authSheet.setCopy(
                     "Masuk untuk Fitur Konvoi",
@@ -881,8 +883,14 @@ public class MainActivity extends AppCompatActivity implements MainUiHost {
         boolean isAppLink = "https".equals(data.getScheme()) && "koncodalan.app".equals(data.getHost());
         if (isCustomScheme || isAppLink) {
             String rawCode = data.getQueryParameter("code");
-            String normalized = RoomCodeUtil.normalize(rawCode);
+            String normalized = RoomCodeUtil.isValid(rawCode)
+                    ? RoomCodeUtil.normalize(rawCode)
+                    : RoomCodeUtil.extractInviteCode(data.toString());
             if (RoomCodeUtil.isValid(normalized)) {
+                if (viewModel.getActiveRoomCode() != null && !viewModel.isSimulationMode()) {
+                    showQuickNotice("Keluar dari konvoi aktif dulu sebelum bergabung room lain.", 2600L);
+                    return;
+                }
                 requireAuthThen(() -> convoyController.openJoinConvoySheet(normalized));
             } else if (rawCode != null && !rawCode.trim().isEmpty()) {
                 showQuickNotice("Kode undangan pada tautan tidak valid.");

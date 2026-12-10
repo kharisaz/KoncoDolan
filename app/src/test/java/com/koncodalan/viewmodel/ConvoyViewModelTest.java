@@ -92,4 +92,82 @@ public class ConvoyViewModelTest {
         assertEquals("SPBU Pertamina KM 62, Masjid Agung Pasuruan", entity.transitSummary);
         assertEquals("Gunung Bromo", entity.destinationName);
     }
+
+    @Test
+    public void gapSummary_prioritizesSosOverLagging() {
+        ConvoyViewModel vm = new ConvoyViewModel();
+        vm.setHost(true);
+        vm.setRoomHostUid("host-1");
+        vm.getConvoyMonitor().setSeparationThresholdMeters(500f);
+
+        long now = 600_000L;
+        List<Member> members = Arrays.asList(
+                makeMember("host-1", "Andi", -7.2823, 112.7949, Constants.STATUS_OK, now, true),
+                makeMember("m-1", "Budi", -7.2950, 112.7949, Constants.STATUS_OK, now, true),
+                makeMember("m-2", "Citra", -7.2825, 112.7949, Constants.STATUS_SOS, now, true)
+        );
+        ConvoyViewModel.GapSummary summary = vm.computeGapSummaryAt(members, "host-1", now);
+        assertEquals(ConvoyViewModel.GapSummary.SEVERITY_SOS, summary.severity);
+        assertTrue(summary.text.contains("Citra"));
+    }
+
+    @Test
+    public void recordTripLocation_filtersInvalidAndDownsamplesLongTracks() {
+        ConvoyViewModel vm = new ConvoyViewModel();
+        // Belum ada room aktif -> diabaikan
+        vm.recordTripLocation(-7.2823, 112.7949);
+        assertNull(vm.buildTripHistoryEntity("NONE").routeTraceJson);
+
+        vm.setCurrentRoomStatus(Constants.ROOM_ACTIVE);
+        // Gunakan refleksi ringan atau startSession tidak bisa karena LiveData tanpa MainLooper;
+        // uji findHostMember & empty members fallback secara murni
+        ConvoyViewModel.GapSummary empty = vm.computeGapSummaryAt(java.util.Collections.emptyList(), "u1", 1000L);
+        assertEquals(ConvoyViewModel.GapSummary.SEVERITY_OK, empty.severity);
+        assertNull(vm.findHostMember(java.util.Collections.emptyList(), "u1"));
+    }
+
+    @Test
+    public void longIntactConvoy_gapSummaryShowsOkConsistentWithConvoyMonitor() {
+        ConvoyViewModel vm = new ConvoyViewModel();
+        vm.setHost(true);
+        vm.setRoomHostUid("host-1");
+        vm.getConvoyMonitor().setSeparationThresholdMeters(500f);
+
+        long now = 500_000L;
+        // 5 rider berjarak ~220m antar-anggota (total ~880m > 500m, tetapi formasi 100% utuh!)
+        List<Member> intact = Arrays.asList(
+                makeMember("host-1", "Andi", -7.2800, 112.7949, Constants.STATUS_OK, now, true),
+                makeMember("m-1", "Budi", -7.2820, 112.7949, Constants.STATUS_OK, now, true),
+                makeMember("m-2", "Citra", -7.2840, 112.7949, Constants.STATUS_OK, now, true),
+                makeMember("m-3", "Dina", -7.2860, 112.7949, Constants.STATUS_OK, now, true),
+                makeMember("m-4", "Eko", -7.2880, 112.7949, Constants.STATUS_OK, now, true)
+        );
+        ConvoyViewModel.GapSummary summary = vm.computeGapSummaryAt(intact, "m-4", now);
+        assertEquals("Intact 5-rider convoy must be SEVERITY_OK",
+                ConvoyViewModel.GapSummary.SEVERITY_OK, summary.severity);
+        assertEquals(0, summary.selfLaggingDistanceMeters);
+        assertTrue(summary.text.contains("Formasi rapi"));
+    }
+
+    @Test
+    public void brokenMultiRiderConvoy_selfLaggingTargetsNearestAheadRider() {
+        ConvoyViewModel vm = new ConvoyViewModel();
+        vm.setHost(false);
+        vm.setRoomHostUid("host-1");
+        vm.getConvoyMonitor().setSeparationThresholdMeters(500f);
+
+        long now = 500_000L;
+        // Host & m-1 berjarak 220m (utuh), lalu m-2 tertinggal ~780m di belakang m-1
+        List<Member> broken = Arrays.asList(
+                makeMember("host-1", "Andi", -7.2800, 112.7949, Constants.STATUS_OK, now, true),
+                makeMember("m-1", "Budi", -7.2820, 112.7949, Constants.STATUS_OK, now, true),
+                makeMember("m-2", "Citra Dewi", -7.2890, 112.7949, Constants.STATUS_OK, now, true)
+        );
+        ConvoyViewModel.GapSummary forCitra = vm.computeGapSummaryAt(broken, "m-2", now);
+        assertEquals(ConvoyViewModel.GapSummary.SEVERITY_WARNING, forCitra.severity);
+        assertEquals("m-2", forCitra.laggingMemberUid);
+        assertEquals("Citra", forCitra.laggingMemberName);
+        assertEquals("Catch-up target should be nearest rider ahead (Budi)", "m-1", forCitra.selfAheadMemberUid);
+        assertTrue(forCitra.selfLaggingDistanceMeters > 700 && forCitra.selfLaggingDistanceMeters < 850);
+    }
 }

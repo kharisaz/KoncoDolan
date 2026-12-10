@@ -59,4 +59,52 @@ public class TripDebriefCalculatorTest {
         assertTrue(debrief.get("role_tip").getAsString().contains("Sweeper"));
         assertTrue(debrief.get("share_text").getAsString().contains("Bromo"));
     }
+
+    @Test
+    public void computeScores_nullEntityAndExtremePenaltiesStayWithinBounds() {
+        TripDebriefCalculator.Scores def = TripDebriefCalculator.computeScores(null);
+        assertEquals(85, def.paceScore);
+        assertEquals(85, def.cohesionScore);
+        assertEquals(90, def.safetyScore);
+
+        TripHistoryEntity extreme = new TripHistoryEntity();
+        extreme.avgSpeedKmh = 30f;
+        extreme.maxSpeedKmh = 180f;
+        extreme.memberCount = 10;
+        extreme.durationMinutes = 120;
+        extreme.sosCount = 5;
+        extreme.hazardCount = 10;
+
+        TripDebriefCalculator.Scores s = TripDebriefCalculator.computeScores(extreme);
+        assertTrue("Pace score must clamp >= 45", s.paceScore >= 45 && s.paceScore <= 98);
+        assertTrue("Cohesion score must clamp >= 50", s.cohesionScore >= 50 && s.cohesionScore <= 98);
+        assertTrue("Safety score must clamp >= 40", s.safetyScore >= 40 && s.safetyScore <= 99);
+    }
+
+    @Test
+    public void buildOfflineBriefing_andDebrief_coverCarLargeGroupAndAllRoles() {
+        JsonObject carGroup = TripDebriefCalculator.buildOfflineBriefing(
+                "Malang", "MOBIL", 6, 30.0, 45.0, "Siang");
+        assertEquals(350, carGroup.get("recommended_gap_meters").getAsInt());
+        assertTrue(carGroup.get("headline").getAsString().contains("Mobil"));
+        assertTrue(carGroup.get("pace_advice").getAsString().contains("Sweeper"));
+
+        TripHistoryEntity hostTrip = new TripHistoryEntity();
+        hostTrip.destinationName = "Malang";
+        hostTrip.vehicleType = "MOBIL";
+        hostTrip.role = "HOST";
+        hostTrip.memberCount = 5;
+        hostTrip.totalDistanceKm = 30.0;
+        hostTrip.durationMinutes = 45;
+        hostTrip.avgSpeedKmh = 42f;
+        hostTrip.maxSpeedKmh = 55f;
+        JsonObject hostDebrief = TripDebriefCalculator.buildOfflineDebrief(
+                hostTrip, TripDebriefCalculator.computeScores(hostTrip));
+        assertTrue(hostDebrief.get("role_tip").getAsString().contains("Road Captain"));
+
+        hostTrip.role = "MEMBER";
+        JsonObject memberDebrief = TripDebriefCalculator.buildOfflineDebrief(
+                hostTrip, TripDebriefCalculator.computeScores(hostTrip));
+        assertTrue(memberDebrief.get("role_tip").getAsString().contains("PTT"));
+    }
 }

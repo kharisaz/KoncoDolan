@@ -352,15 +352,15 @@
         android:background="@color/surface_card"
         android:elevation="8dp"
         android:orientation="vertical"
-        android:paddingHorizontal="20dp"
-        android:paddingTop="12dp"
+        android:paddingHorizontal="16dp"
+        android:paddingTop="0dp"
         android:paddingBottom="22dp"
         android:visibility="gone">
 
         <View
             android:layout_width="match_parent"
             android:layout_height="1dp"
-            android:layout_marginBottom="10dp"
+            android:layout_marginBottom="14dp"
             android:background="@color/stroke_subtle" />
 
         <com.google.android.material.button.MaterialButton
@@ -368,6 +368,11 @@
             style="@style/Widget.Material3.Button.OutlinedButton"
             android:layout_width="match_parent"
             android:layout_height="44dp"
+            android:insetTop="1dp"
+            android:insetBottom="1dp"
+            app:icon="@drawable/ic_volume"
+            app:iconGravity="textStart"
+            app:iconSize="16dp"
             android:text="Bacakan Briefing (Suara)"
             android:textAllCaps="false"
             android:textColor="@color/text_primary"
@@ -382,6 +387,8 @@
             android:layout_width="match_parent"
             android:layout_height="48dp"
             android:layout_marginTop="8dp"
+            android:insetTop="1dp"
+            android:insetBottom="1dp"
             android:text="Siarkan ke Lobi &amp; Siap Berangkat"
             android:textAllCaps="false"
             android:textColor="@color/on_primary_btn"

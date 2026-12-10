@@ -6,35 +6,34 @@
     android:viewportHeight="108">
 
     <!--
-        Logo KoncoDalan: Monogram "K" organik berbentuk jalur jalan berkelok halus
-        + 2 titik pendamping (Warm Brass sebagai pemandu depan, Indigo Pearl sebagai teman di belakang).
-        Simple, natural, elegan, dan berada rapi di safe-zone adaptive icon (28..80).
+        Logo KoncoDalan: Monogram "K" minimalis & natural.
+        Bentuk lintasan rute jalan berkelok halus dengan penanda titik lokasi (waypoint).
     -->
 
-    <!-- Jalur utama kiri (pilar "K" / lintasan utama) -->
+    <!-- Batang Utama Kiri (Siluet Jalan Utama) -->
     <path
         android:fillColor="#00000000"
-        android:pathData="M37,32 L37,76"
+        android:pathData="M38,30 L38,78"
         android:strokeColor="#FFFFFF"
         android:strokeLineCap="round"
-        android:strokeWidth="7.5" />
+        android:strokeWidth="7" />
 
-    <!-- Jalur melengkung organik menyatu ke kanan atas & kanan bawah (siluet jalan + huruf K) -->
+    <!-- Jalur Lengkung Berkelok (Lengan K & Cabang Rute) -->
     <path
         android:fillColor="#00000000"
-        android:pathData="M67,33 C58,44 50,51 41,54 C51,57 59,64 68,75"
+        android:pathData="M70,32 C58,44 48,51 40,54 C48,57 58,64 70,76"
         android:strokeColor="#FFFFFF"
         android:strokeLineCap="round"
         android:strokeLineJoin="round"
-        android:strokeWidth="7.5" />
+        android:strokeWidth="7" />
 
-    <!-- Titik pemandu depan (Warm Brass — aksen khas palet KoncoDalan) -->
+    <!-- Aksen Penanda Lokasi Waypoint (Warm Gold) -->
     <path
         android:fillColor="#F59E0B"
-        android:pathData="M71,31m-5.5,0a5.5,5.5 0,1 1,11 0a5.5,5.5 0,1 1,-11 0" />
+        android:pathData="M72,30m-5,0a5,5 0,1 1,10 0a5,5 0,1 1,-10 0" />
 
-    <!-- Titik pendamping / konco di jalur (Indigo Pearl lembut) -->
+    <!-- Titik Pendamping Konco (Aksen Soft Indigo) -->
     <path
-        android:fillColor="#C7D2FE"
-        android:pathData="M37,32m-3.2,0a3.2,3.2 0,1 1,6.4 0a3.2,3.2 0,1 1,-6.4 0" />
+        android:fillColor="#E0E7FF"
+        android:pathData="M38,30m-3.5,0a3.5,3.5 0,1 1,7 0a3.5,3.5 0,1 1,-7 0" />
 </vector>

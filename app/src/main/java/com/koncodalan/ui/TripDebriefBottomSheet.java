@@ -57,7 +57,6 @@ public class TripDebriefBottomSheet extends BottomSheetDialogFragment {
 
     private View pbLoading;
     private View cardShareable;
-    private TextView tvVerdict;
     private TextView tvSummary;
     private TextView tvRoleTip;
 
@@ -70,10 +69,6 @@ public class TripDebriefBottomSheet extends BottomSheetDialogFragment {
         }
     }
 
-    public void setRoutePoints(@Nullable List<GeoPoint> points) {
-        routePoints.clear();
-        if (points != null) routePoints.addAll(points);
-    }
 
     @Nullable
     @Override
@@ -124,7 +119,6 @@ public class TripDebriefBottomSheet extends BottomSheetDialogFragment {
     private void bindTripIntoView(View view) {
         pbLoading = view.findViewById(R.id.pbDebriefLoading);
         cardShareable = view.findViewById(R.id.cardShareableRide);
-        tvVerdict = view.findViewById(R.id.tvDebriefVerdict);
         tvSummary = view.findViewById(R.id.tvDebriefSummary);
         tvRoleTip = view.findViewById(R.id.tvDebriefRoleTip);
 
@@ -135,10 +129,12 @@ public class TripDebriefBottomSheet extends BottomSheetDialogFragment {
         String dateStr = new SimpleDateFormat("EEEE, d MMM yyyy", new Locale("id", "ID"))
                 .format(new Date(trip.timestamp > 0 ? trip.timestamp : System.currentTimeMillis()));
         String veh = "MOBIL".equalsIgnoreCase(trip.vehicleType) ? "Mobil" : "Motor";
-        String roleLabel = "HOST".equalsIgnoreCase(trip.role) ? "Host" : "Anggota";
+        String roleLabel = "HOST".equalsIgnoreCase(trip.role) ? "Host"
+                : "SWEEPER".equalsIgnoreCase(trip.role) ? "Sweeper" : "Anggota";
         ((TextView) view.findViewById(R.id.tvDebriefDest)).setText(dest.toUpperCase(Locale.getDefault()));
         ((TextView) view.findViewById(R.id.tvDebriefMeta)).setText(
-                dateStr + " · " + Math.max(1, trip.memberCount) + " " + veh + " · " + roleLabel);
+                dateStr + "\nRombongan: " + Math.max(1, trip.memberCount) + " pengendara"
+                        + "\nKendaraan: " + veh + "\nPeran: " + roleLabel);
         ((TextView) view.findViewById(R.id.tvDebriefDist)).setText(
                 String.format(Locale.getDefault(), "%.1f km", trip.totalDistanceKm));
         long mins = Math.max(1L, trip.durationMinutes);
@@ -158,27 +154,28 @@ public class TripDebriefBottomSheet extends BottomSheetDialogFragment {
 
         RouteTraceView traceView = view.findViewById(R.id.routeTraceView);
         if (traceView != null) {
+            routePoints.clear();
+            if (trip.routeTraceJson != null && !trip.routeTraceJson.trim().isEmpty()) {
+                try {
+                    double[][] points = new com.google.gson.Gson().fromJson(trip.routeTraceJson, double[][].class);
+                    if (points != null) {
+                        for (double[] point : points) {
+                            if (point != null && point.length >= 2
+                                    && Double.isFinite(point[0]) && Double.isFinite(point[1])) {
+                                routePoints.add(new GeoPoint(point[0], point[1]));
+                            }
+                        }
+                    }
+                } catch (Exception ignored) {
+                    routePoints.clear();
+                }
+            }
             traceView.setRoutePoints(routePoints);
         }
 
         // 3 Fakta Perjalanan Nyata + Kotak Status SOS (Screen 18 — merah jika ada SOS)
-        View boxSafety = view.findViewById(R.id.boxDebriefSafety);
-        TextView tvSosChip = view.findViewById(R.id.tvDebriefSosChip);
         TextView tvHazardChip = view.findViewById(R.id.tvDebriefHazardChip);
         TextView tvStopsChip = view.findViewById(R.id.tvDebriefStopsChip);
-        boolean hasSos = trip.sosCount > 0;
-        if (tvSosChip != null) {
-            tvSosChip.setText(hasSos ? (trip.sosCount + " SOS") : "0 SOS");
-            tvSosChip.setTextColor(Color.parseColor(hasSos ? "#FCA5A5" : "#34D399"));
-        }
-        if (tvVerdict != null) {
-            tvVerdict.setText(hasSos ? "DARURAT" : "AMAN");
-            tvVerdict.setTextColor(Color.parseColor(hasSos ? "#FCA5A5" : "#34D399"));
-        }
-        if (boxSafety != null) {
-            ViewCompat.setBackgroundTintList(boxSafety,
-                    ColorStateList.valueOf(Color.parseColor(hasSos ? "#33EF4444" : "#3310B981")));
-        }
         if (tvHazardChip != null) {
             tvHazardChip.setText(trip.hazardCount + " Hambatan");
         }
@@ -198,10 +195,10 @@ public class TripDebriefBottomSheet extends BottomSheetDialogFragment {
         String timeline = hasStops
                 ? ("Berangkat → " + trip.transitSummary + " → " + timeEnd + " " + dest)
                 : ("Berangkat → Langsung → " + timeEnd + " " + dest);
-        ((TextView) view.findViewById(R.id.tvDebriefTimeline)).setText(timeline);
+        ((TextView) view.findViewById(R.id.tvDebriefTimeline)).setText(routePoints.size() < 2 ? "Ilustrasi rute · " + dest : timeline);
 
         view.findViewById(R.id.btnDebriefShareText).setOnClickListener(v -> shareText());
-        view.findViewById(R.id.btnDebriefShareImage).setOnClickListener(v -> shareCardAsPng());
+        view.findViewById(R.id.btnDebriefShareImage).setOnClickListener(v -> openStoryPreview());
 
         // Cek cache Room DB dulu agar hemat kuota AI (cukup generate 1x per perjalanan)
         if (trip.aiDebriefJson != null && !trip.aiDebriefJson.trim().isEmpty()) {
@@ -249,19 +246,19 @@ public class TripDebriefBottomSheet extends BottomSheetDialogFragment {
                     @Override
                     public void onResponse(@NonNull Call<JsonObject> call, @NonNull Response<JsonObject> response) {
                         if (!isAdded()) return;
-                        JsonObject data = (response.isSuccessful() && response.body() != null)
-                                ? response.body()
-                                : TripDebriefCalculator.buildOfflineDebrief(trip, scores);
-                        bindDebriefJson(data);
-                        persistDebriefToRoom(data);
+                        if (response.isSuccessful() && response.body() != null) {
+                            bindDebriefJson(response.body());
+                            persistDebriefToRoom(response.body());
+                        } else {
+                            // Jangan simpan fallback offline ke Room DB agar bisa mengambil evaluasi AI saat online kembali
+                            bindDebriefJson(TripDebriefCalculator.buildOfflineDebrief(trip, scores));
+                        }
                     }
 
                     @Override
                     public void onFailure(@NonNull Call<JsonObject> call, @NonNull Throwable t) {
                         if (!isAdded()) return;
-                        JsonObject fallback = TripDebriefCalculator.buildOfflineDebrief(trip, scores);
-                        bindDebriefJson(fallback);
-                        persistDebriefToRoom(fallback);
+                        bindDebriefJson(TripDebriefCalculator.buildOfflineDebrief(trip, scores));
                     }
                 });
     }
@@ -298,7 +295,7 @@ public class TripDebriefBottomSheet extends BottomSheetDialogFragment {
         startActivity(Intent.createChooser(intent, "Bagikan Laporan Konvoi"));
     }
 
-    private void shareCardAsPng() {
+    private void openStoryPreview() {
         if (!isAdded() || cardShareable == null) return;
         int w = cardShareable.getWidth();
         int h = cardShareable.getHeight();
@@ -308,8 +305,14 @@ public class TripDebriefBottomSheet extends BottomSheetDialogFragment {
         }
         final Bitmap bmp;
         try {
-            bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
+            int storyWidth = 1080;
+            int storyHeight = 1920;
+            bmp = Bitmap.createBitmap(storyWidth, storyHeight, Bitmap.Config.ARGB_8888);
             Canvas canvas = new Canvas(bmp);
+            canvas.drawColor(Color.rgb(15, 23, 42));
+            float scale = Math.min((float) storyWidth / w, (float) storyHeight / h);
+            canvas.translate((storyWidth - w * scale) / 2f, (storyHeight - h * scale) / 2f);
+            canvas.scale(scale, scale);
             cardShareable.draw(canvas);
         } catch (Throwable t) {
             shareText();
@@ -323,7 +326,11 @@ public class TripDebriefBottomSheet extends BottomSheetDialogFragment {
             try {
                 File dir = new File(appCtx.getCacheDir(), "ride_cards");
                 if (!dir.exists()) dir.mkdirs();
-                File file = new File(dir, "koncodalan_debrief.png");
+                File[] oldFiles = dir.listFiles();
+                if (oldFiles != null && oldFiles.length > 5) {
+                    for (File old : oldFiles) old.delete();
+                }
+                File file = File.createTempFile("story_", ".png", dir);
                 try (FileOutputStream fos = new FileOutputStream(file)) {
                     bmp.compress(Bitmap.CompressFormat.PNG, 95, fos);
                 }
@@ -348,12 +355,11 @@ public class TripDebriefBottomSheet extends BottomSheetDialogFragment {
                         shareText();
                         return;
                     }
-                    Intent intent = new Intent(Intent.ACTION_SEND);
-                    intent.setType("image/png");
-                    intent.putExtra(Intent.EXTRA_STREAM, finalUri);
-                    intent.putExtra(Intent.EXTRA_TEXT, shareCaption);
-                    intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
-                    startActivity(Intent.createChooser(intent, "Bagikan Kartu Konvoi"));
+                    Intent preview = new Intent(requireContext(), StoryPreviewActivity.class);
+                    preview.setData(finalUri);
+                    preview.putExtra(Intent.EXTRA_TEXT, shareCaption);
+                    preview.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                    startActivity(preview);
                 });
             }
         });

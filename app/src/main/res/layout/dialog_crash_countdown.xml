@@ -40,7 +40,7 @@
             android:text="Apakah kamu baik-baik saja?"
             android:textAlignment="center"
             android:textColor="#F8FAFC"
-            android:textSize="21sp"
+            android:textSize="22sp"
             android:textStyle="bold" />
 
         <TextView
@@ -54,10 +54,10 @@
             android:textColor="#94A3B8"
             android:textSize="12.5sp" />
 
-        <!-- Lingkaran Hitung Mundur 172dp dengan Ring 8dp Merah (Screen 14) -->
+        <!-- Lingkaran Hitung Mundur 176dp dengan Ring 8dp Merah (Screen 14) -->
         <LinearLayout
-            android:layout_width="172dp"
-            android:layout_height="172dp"
+            android:layout_width="176dp"
+            android:layout_height="176dp"
             android:layout_marginTop="16dp"
             android:background="@drawable/bg_sos_ring"
             android:gravity="center"
@@ -70,7 +70,7 @@
                 android:includeFontPadding="false"
                 android:text="10"
                 android:textColor="#FCA5A5"
-                android:textSize="58sp"
+                android:textSize="62sp"
                 android:textStyle="bold" />
 
             <TextView
