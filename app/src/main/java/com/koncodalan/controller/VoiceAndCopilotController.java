@@ -546,25 +546,73 @@ public class VoiceAndCopilotController {
         body.put("duration_min", durMin);
         body.put("time_of_day", timeOfDay);
 
+        final double weatherLat = (vm.hasDestination() && !(vm.getDestLat() == 0.0 && vm.getDestLng() == 0.0))
+                ? vm.getDestLat() : vm.getLastLat();
+        final double weatherLng = (vm.hasDestination() && !(vm.getDestLat() == 0.0 && vm.getDestLng() == 0.0))
+                ? vm.getDestLng() : vm.getLastLng();
+
         fetchAuthHeader(authHeader -> RetrofitClient.getAiService().requestConvoyBriefing(authHeader, body)
                 .enqueue(new Callback<JsonObject>() {
                     @Override
                     public void onResponse(@NonNull Call<JsonObject> call, @NonNull Response<JsonObject> response) {
                         if (host.isUiDestroyed()) return;
-                        JsonObject data = (response.isSuccessful() && response.body() != null)
-                                ? response.body()
-                                : TripDebriefCalculator.buildOfflineBriefing(
-                                destName, vehicle, memberCount, distKm, durMin, timeOfDay);
-                        sheet.bindBriefing(data);
+                        if (response.isSuccessful() && response.body() != null) {
+                            sheet.bindBriefing(response.body());
+                        } else {
+                            bindBriefingWithDirectWeatherFallback(
+                                    sheet, destName, vehicle, memberCount, distKm, durMin, timeOfDay,
+                                    weatherLat, weatherLng);
+                        }
+                    }
+
+                    @Override
+                    public void onFailure(@NonNull Call<JsonObject> call, @NonNull Throwable t) {
+                        if (host.isUiDestroyed()) return;
+                        bindBriefingWithDirectWeatherFallback(
+                                sheet, destName, vehicle, memberCount, distKm, durMin, timeOfDay,
+                                weatherLat, weatherLng);
+                    }
+                }));
+    }
+
+    private void bindBriefingWithDirectWeatherFallback(ConvoyBriefingBottomSheet sheet,
+                                                       String destName, String vehicle, int memberCount,
+                                                       double distKm, double durMin, String timeOfDay,
+                                                       double lat, double lng) {
+        if (!Double.isFinite(lat) || !Double.isFinite(lng) || (lat == 0.0 && lng == 0.0)) {
+            sheet.bindBriefing(TripDebriefCalculator.buildOfflineBriefing(
+                    destName, vehicle, memberCount, distKm, durMin, timeOfDay, null));
+            return;
+        }
+        RetrofitClient.getOpenMeteoService()
+                .getOpenMeteoCurrentWeather(lat, lng, "temperature_2m,weather_code")
+                .enqueue(new Callback<JsonObject>() {
+                    @Override
+                    public void onResponse(@NonNull Call<JsonObject> call, @NonNull Response<JsonObject> response) {
+                        if (host.isUiDestroyed()) return;
+                        String weather = null;
+                        if (response.isSuccessful() && response.body() != null && response.body().has("current")) {
+                            try {
+                                JsonObject cur = response.body().getAsJsonObject("current");
+                                if (cur != null && cur.has("temperature_2m") && !cur.get("temperature_2m").isJsonNull()) {
+                                    int temp = (int) Math.round(cur.get("temperature_2m").getAsDouble());
+                                    int code = cur.has("weather_code") && !cur.get("weather_code").isJsonNull()
+                                            ? cur.get("weather_code").getAsInt() : 3;
+                                    weather = temp + "°C • " + TripDebriefCalculator.translateWmoWeatherCode(code);
+                                }
+                            } catch (Exception ignored) {}
+                        }
+                        sheet.bindBriefing(TripDebriefCalculator.buildOfflineBriefing(
+                                destName, vehicle, memberCount, distKm, durMin, timeOfDay, weather));
                     }
 
                     @Override
                     public void onFailure(@NonNull Call<JsonObject> call, @NonNull Throwable t) {
                         if (host.isUiDestroyed()) return;
                         sheet.bindBriefing(TripDebriefCalculator.buildOfflineBriefing(
-                                destName, vehicle, memberCount, distKm, durMin, timeOfDay));
+                                destName, vehicle, memberCount, distKm, durMin, timeOfDay, null));
                     }
-                }));
+                });
     }
 
     private void fetchAuthHeader(TokenCallback callback) {

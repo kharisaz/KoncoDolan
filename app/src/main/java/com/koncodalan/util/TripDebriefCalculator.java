@@ -54,13 +54,37 @@ public final class TripDebriefCalculator {
         return new Scores(pace, cohesion, safety);
     }
 
+    public static String translateWmoWeatherCode(int code) {
+        if (code == 0) return "Cerah";
+        if (code == 1 || code == 2) return "Cerah Berawan";
+        if (code == 3) return "Berawan";
+        if (code == 45 || code == 48) return "Berkabut";
+        if (code >= 51 && code <= 57) return "Gerimis";
+        if (code >= 61 && code <= 65) return "Hujan";
+        if (code >= 66 && code <= 67) return "Hujan Dingin";
+        if (code >= 80 && code <= 82) return "Hujan Lokal";
+        if (code >= 95) return "Hujan Petir";
+        return "Berawan";
+    }
+
     public static JsonObject buildOfflineBriefing(String destName, String vehicleType, int memberCount,
                                                   double distanceKm, double durationMin, String timeOfDay) {
+        return buildOfflineBriefing(destName, vehicleType, memberCount, distanceKm, durationMin, timeOfDay, null);
+    }
+
+    public static JsonObject buildOfflineBriefing(String destName, String vehicleType, int memberCount,
+                                                  double distanceKm, double durationMin, String timeOfDay,
+                                                  String liveWeatherSummary) {
         boolean isNight = timeOfDay != null && timeOfDay.toLowerCase(Locale.ROOT).contains("malam");
+        boolean hasLiveWeather = liveWeatherSummary != null && !liveWeatherSummary.trim().isEmpty();
+        boolean isRain = hasLiveWeather && (liveWeatherSummary.toLowerCase(Locale.ROOT).contains("hujan")
+                || liveWeatherSummary.toLowerCase(Locale.ROOT).contains("gerimis")
+                || liveWeatherSummary.toLowerCase(Locale.ROOT).contains("petir"));
         boolean isCar = "MOBIL".equalsIgnoreCase(vehicleType);
-        int recGap = isNight ? 300 : (memberCount >= 5 ? 350 : 500);
-        String paceRange = isNight ? "40–50 km/j (visibilitas malam)"
-                : (isCar ? "50–65 km/j" : "45–55 km/j");
+        int recGap = (isNight || isRain) ? 300 : (memberCount >= 5 ? 350 : 500);
+        String paceRange = isRain ? "35–45 km/j (jalan licin)"
+                : (isNight ? "40–50 km/j (visibilitas malam)"
+                : (isCar ? "50–65 km/j" : "45–55 km/j"));
         String sweeperNote = memberCount >= 3 ? " Tunjuk 1 Sweeper di barisan belakang." : "";
         String restPlan = distanceKm >= 50.0
                 ? String.format(Locale.getDefault(), "Rute %.1f km disarankan 1 kali singgah SPBU/Restoran di tengah jalan.", distanceKm)
@@ -69,16 +93,17 @@ public final class TripDebriefCalculator {
 
         JsonObject obj = new JsonObject();
         obj.addProperty("headline", "Briefing " + memberCount + (isCar ? " Mobil" : " Motor") + " ke " + destName);
-        obj.addProperty("weather_summary", "Mode Offline • Periksa cuaca lokal");
+        obj.addProperty("weather_summary", hasLiveWeather ? liveWeatherSummary.trim() : "Mode Offline • Periksa cuaca lokal");
         obj.addProperty("pace_advice", "Jaga tempo stabil " + paceRange + " dengan jarak pisah " + recGap + " m." + sweeperNote);
         obj.addProperty("recommended_gap_meters", recGap);
         obj.addProperty("rest_plan", restPlan);
         JsonArray checklist = new JsonArray();
         checklist.add(isCar ? "Cek BBM, rem & air radiator" : "Cek BBM, rem & tekanan ban");
         checklist.add(isNight ? "Pastikan lampu utama & rem menyala" : "Pastikan spion & klakson normal");
-        checklist.add("Aktifkan GPS & volume suara PTT");
+        checklist.add(isRain ? "Siapkan jas hujan & jaga jarak rem" : "Aktifkan GPS & volume suara PTT");
         obj.add("checklist", checklist);
-        obj.addProperty("tts_script", "Briefing menuju " + destName + ": jaga kecepatan " + paceRange
+        String weatherPrefix = hasLiveWeather ? ("Cuaca tujuan " + liveWeatherSummary.trim() + ". ") : "";
+        obj.addProperty("tts_script", weatherPrefix + "Briefing menuju " + destName + ": jaga kecepatan " + paceRange
                 + " dan jarak pisah " + recGap + " meter." + sweeperNote);
         return obj;
     }

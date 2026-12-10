@@ -11,6 +11,7 @@ public class RetrofitClient {
 
     private static final String OVERPASS_BASE_URL = Constants.OVERPASS_BASE_URL;
     private static final String PHOTON_BASE_URL = Constants.PHOTON_BASE_URL;
+    private static final String OPEN_METEO_BASE_URL = "https://api.open-meteo.com/";
 
     private static final OkHttpClient sharedHttpClient = new OkHttpClient.Builder()
             .connectTimeout(12, TimeUnit.SECONDS)
@@ -30,6 +31,7 @@ public class RetrofitClient {
     private static AiApiService nominatimService;
     private static AiApiService overpassService;
     private static AiApiService photonService;
+    private static AiApiService openMeteoService;
 
     public static AiApiService getAiService() {
         if (aiService == null) {
@@ -64,6 +66,13 @@ public class RetrofitClient {
             photonService = buildClient(PHOTON_BASE_URL, fastPoiHttpClient).create(AiApiService.class);
         }
         return photonService;
+    }
+
+    public static AiApiService getOpenMeteoService() {
+        if (openMeteoService == null) {
+            openMeteoService = buildClient(OPEN_METEO_BASE_URL, fastPoiHttpClient).create(AiApiService.class);
+        }
+        return openMeteoService;
     }
 
     private static Retrofit buildClient(String baseUrl) {

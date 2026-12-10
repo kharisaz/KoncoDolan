@@ -86,4 +86,12 @@ public interface AiApiService {
             @Query("lon") double lon,
             @Query("limit") int limit
     );
+
+    // Open-Meteo cuaca real-time langsung (gratis, tanpa API key — fallback jika backend-ai tidak aktif)
+    @GET("v1/forecast")
+    Call<JsonObject> getOpenMeteoCurrentWeather(
+            @Query("latitude") double latitude,
+            @Query("longitude") double longitude,
+            @Query("current") String current
+    );
 }

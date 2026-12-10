@@ -107,4 +107,19 @@ public class TripDebriefCalculatorTest {
                 hostTrip, TripDebriefCalculator.computeScores(hostTrip));
         assertTrue(memberDebrief.get("role_tip").getAsString().contains("PTT"));
     }
+
+    @Test
+    public void buildOfflineBriefing_withLiveWeatherAdaptsGapAndChecklistForRain() {
+        assertEquals("Cerah", TripDebriefCalculator.translateWmoWeatherCode(0));
+        assertEquals("Gerimis", TripDebriefCalculator.translateWmoWeatherCode(53));
+        assertEquals("Hujan", TripDebriefCalculator.translateWmoWeatherCode(63));
+        assertEquals("Hujan Petir", TripDebriefCalculator.translateWmoWeatherCode(95));
+
+        JsonObject rainy = TripDebriefCalculator.buildOfflineBriefing(
+                "Bromo", "MOTOR", 3, 45.0, 80.0, "Siang", "21°C • Hujan");
+        assertEquals("21°C • Hujan", rainy.get("weather_summary").getAsString());
+        assertEquals(300, rainy.get("recommended_gap_meters").getAsInt());
+        assertTrue(rainy.get("pace_advice").getAsString().contains("licin"));
+        assertTrue(rainy.getAsJsonArray("checklist").get(2).getAsString().contains("jas hujan"));
+    }
 }
